@@ -1,0 +1,25 @@
+# talys_default: TALYS-2.2 default (psfglobal n): LEAKY for measured nuclei (plan A.2-5); thesis-style comparison only
+# Run: uv run nnxs train configs/talys_default.toml --seeds 1,2,3,4,5 [--scheme element_out|experiment_out]
+name = "talys_default"
+seed = 1
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "talys"
+
+[model.params]
+variant = "default"
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

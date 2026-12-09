@@ -1,0 +1,45 @@
+# bnn_nuts: Phase 4 "exact Bayes" reference (plan 4.1, T4.4; decision 2026-12-09: nucleus k-fold,
+# seed 1 only). Heteroscedastic MLP 2 x 32 (plan limit), same likelihood and data-set random
+# effect as the ensemble but with c_d sampled; NUTS, 4 chains x (1000 warm-up + 1000 draws, the
+# Stan defaults), max tree depth 8. Diagnostics enforced (R-hat < 1.01, bulk/tail ESS > 400, no
+# divergences, Vehtari et al. 2021) in function space; a fold that fails is REJECTED, not used.
+# Run: uv run nnxs train configs/bnn_nuts.toml --seeds 1 --jobs 5
+name = "bnn_nuts"
+seed = 1
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true
+z_min = 0
+z_max = 200
+train_filter = ""
+train_on_raw = false
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "bnn_nuts"
+
+[model.params]
+hidden = [32, 32]
+activation = "silu"
+prior_scale = 1.0
+abs_floor_mb = 0.5
+random_effect = true
+tau_reference = 0.05
+tau_unnormalised = 0.15
+num_chains = 4
+warmup = 1000
+samples = 1000
+max_tree_depth = 8
+init_steps = 2000
+n_probe = 200
+keep_draws = 400
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

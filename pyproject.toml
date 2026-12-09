@@ -1,0 +1,157 @@
+[project]
+name = "nn-nuclear-xs"
+version = "0.1.0"
+description = "Photoneutron (gamma,n) cross-section modelling: reproducible data pipeline and models"
+readme = "README.md"
+authors = [
+    { name = "Danish Shakeel Mohammad", email = "mohammadsdanish@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "arviz-stats>=1.3.3",
+    "loguru>=0.7.3",
+    "matplotlib>=3.9",
+    "numpy>=2.0",
+    "optuna>=4.0",
+    "pandas>=2.2",
+    "pandera>=0.20",
+    "pyarrow>=17.0",
+    "pyro-ppl>=1.9.2",
+    "requests>=2.34.2",
+    "rich>=15.0.0",
+    "riplpy==0.6.6",
+    "scikit-learn>=1.5",
+    "scipy>=1.14",
+    "threadpoolctl>=3.5",
+    "torch>=2.5",
+]
+
+[project.scripts]
+nnxs = "nn_nuclear_xs.cli:main"
+nn-nuclear-xs = "nn_nuclear_xs.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.100",
+    "ipdb>=0.13.13",
+    "laplace-torch>=0.5",
+    "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.1",
+    "torchvision>=0.29.2",
+    "ty==0.0.69",
+]
+
+[tool.ruff]
+line-length = 99
+
+# this excludes ruff from acting on the listed files and folders
+# extend-exclude = [
+#     "src/sudoku_generator/utils/tdoku.py",
+# ]
+
+# the TC type checking rules assume that a name that appears only in annotations is never touched at runtime, so moving it into an if TYPE_CHECKING: block saves import time and breaks circular imports. That premise is true only when nothing evaluates annotations at runtime. Beartype voids it completely. Have not yet added beartype to this project, so have included TC
+[tool.ruff.lint]
+# see: https://docs.astral.sh/ruff/rules/
+select = ["ALL"]
+ignore = [
+    'COM812',      # Trailing comma missing - can cause conflicts with formatter
+    'D203',        # 1 blank line required before class docstring - conflict
+    'D213',        # Multi-line docstring summary should start at the second line - conflict with D212
+    'ERA001',      # Found commented out code
+    'EXE002',      # The file is executable but no shebang is present
+    'FIX002',      # Line contains TODO, consider resolving the issue
+    # 'PLR0913',     # Too many arguments in function definition - can't use with injector
+    # 'PLR0917',     # Too many positional arguments - can't use with injector
+    'T201',        # print statement not allowed
+    # 'TC001',       # Move application import {} into a type-checking block - conflicts with beartype
+    # 'TC002',       # Move third-party import {} into a type-checking block - conflicts with beartype
+    # 'TC003',       # Move standard library import {} into a type-checking block - conflicts with beartype
+]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest idioms: plain asserts, literal expected values, boolean parametrisation
+"tests/**" = ["S101", "PLR2004", "FBT003", "PLC0415", "PLR0913", "PLR0917", "D401"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["nn_nuclear_xs"]
+combine-as-imports = true
+
+# if you do import ipdb; ipdb.set_trace() it will now show 15 lines of context by default
+[tool.ipdb]
+context=15
+
+[tool.coverage.run]
+source = ["src/nn_nuclear_xs"]
+branch = true
+omit = ["*/tests/*", "*/__init__.py", "*/exploration/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+precision = 2
+
+[tool.pytest.ini_options]
+# anything in add opts (options) gets added to the pytest command.
+addopts = [
+    # -ra: show short summary of all non-passing tests at the end
+    "-ra",
+    # -v:  show each test name and its pass/fail status
+    "-v",
+    # the import mode controls how pytest imports modules. by default, the imports are done by adding the parent directory prepended to the sys.path. importlib means that sys.path is not touched and importlib module is used instead for imports. This (importlib) is the modern recommendation.
+    "--import-mode=importlib",
+    # --cov=frag: that tells pytest-cov to track coverage of my package
+    "--cov=nn_nuclear_xs",
+    # this creates a html report where you can actually look at the file and see which lines are covered and which not
+    # "--cov-report=html:reports/htmlcov",
+    # this adds a terminal report with an extra column showing missing line numbers and it also skips files which are 100% covered
+    "--cov-report=term-missing:skip-covered"
+]
+# this tells pytest where to search for test files - by restricting to tests folder we ensure that things are a little faster - pytest does not spend time walking through src folder
+testpaths = ["tests"]
+markers = [
+    "data: integration tests that need the fetched/built data (skipped when it is absent)",
+    "slow: tests that take more than a few seconds (e.g. a full build); deselect with -m 'not slow'",
+    "talys: tests that run the TALYS executable (skipped when it is not installed; ~1 min, 1.2 GB per run)",
+]
+
+[tool.uv]
+# only resolve package versions published before this date (reproducible, avoids brand-new releases)
+exclude-newer = "2026-11-09T00:00:00Z"
+
+# torch from the CPU-only wheel index: the networks are small (< 1e5 parameters), so a GPU
+# brings no benefit and the CUDA wheels add several GB to every environment.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }  # pulled in by laplace-torch (dev); must match the CPU torch
+
+# ty (Astral's type checker) complements ruff: ruff checks style and common bug patterns,
+# ty checks that types are used consistently. Run with `uv run ty check`.
+[tool.ty.environment]
+python-version = "3.12"
+
+[tool.ty.src]
+include = ["src", "tests", "main.py"]
+
+[tool.ty.terminal]
+# a warning fails the check, so nothing accumulates silently
+error-on-warning = true
+
+[tool.ty.rules]
+# off by default in ty; switched on because they catch real bugs in numerical code
+division-by-zero = "error"
+possibly-unresolved-reference = "error"
+possibly-missing-attribute = "error"
+possibly-missing-import = "error"
+missing-type-argument = "error"
+blanket-ignore-comment = "error"
+missing-override-decorator = "ignore"

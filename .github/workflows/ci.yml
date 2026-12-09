@@ -1,0 +1,25 @@
+# Lint, type check and tests. Runs only when started manually (Actions tab -> ci ->
+# "Run workflow", or `gh workflow run ci.yml --ref <branch>`), to save the private
+# repository's monthly Actions minutes.
+# Integration tests (marker `data`) skip themselves when the fetched data are absent.
+name: ci
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+      - name: Install (locked)
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check src tests main.py
+      - name: Format check
+        run: uv run ruff format --check src tests main.py
+      - name: Type check (ty, version pinned in uv.lock; strict rules in pyproject.toml)
+        run: uv run ty check
+      - name: Tests
+        run: uv run pytest

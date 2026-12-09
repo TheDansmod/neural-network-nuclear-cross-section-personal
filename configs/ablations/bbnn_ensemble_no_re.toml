@@ -1,0 +1,44 @@
+# bbnn_ensemble_no_re: ablation of configs/bbnn_ensemble.toml without the per-data-set
+# normalisation random effect: the likelihood uses the total dy (normalisation included), as
+# the chi^2 of bbnn_core does. Everything else identical.
+# Run: uv run nnxs train configs/ablations/bbnn_ensemble_no_re.toml --seeds 1,2,3,4,5 --jobs 6
+name = "bbnn_ensemble_no_re"
+seed = 1
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true  # required: the fold tables carry norm_dataset_rel_unc
+z_min = 0
+z_max = 200
+train_filter = ""
+train_on_raw = false
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "bbnn_ensemble"
+
+[model.params]
+hidden = [224, 224, 224, 224]
+activation = "silu"
+dropout = 0.15847170611187472
+learning_rate = 0.005462491075779004
+weight_decay = 2.113381560807217e-05
+abs_floor_mb = 0.5
+beta_nll = 0.0
+random_effect = false  # ablation: no per-data-set normalisation random effect (plan 4.3 item 2)
+tau_reference = 0.05  # LCS budget 4.3-4.4 % (flux 3, efficiency 3, thickness ~1), rounded up; references.md Phase 4
+tau_unnormalised = 0.15  # single-experiment groups log-sd 0.15; IAEA-2019 S/L 0.76-1.34
+max_epochs = 2000
+patience = 100
+n_members = 10
+bootstrap = true
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

@@ -1,0 +1,27 @@
+# talys_global_ld4: TALYS psfglobal y, ldmodel 4: the clean LD comparison (lanthanides only: the global_ldN runs exist for the 55 lanthanide targets)
+# Run: uv run nnxs train configs/talys_global_ld4.toml --seeds 1,2,3,4,5 [--scheme element_out|experiment_out]
+name = "talys_global_ld4"
+seed = 1
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true
+z_min = 57
+z_max = 71
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "talys"
+
+[model.params]
+variant = "global_ld4"
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

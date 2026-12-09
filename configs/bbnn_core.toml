@@ -1,0 +1,40 @@
+# bbnn_core: corrected BB-NN with fixed hyper-parameters, selected by `nnxs select-params` from the
+# nested-tuning run 20261208T022115Z_bbnn_core_tuned (the outer-fold winner with the best inner score;
+# per-fold winners in reports/bbnn_tuning_folds.csv).
+# Run: uv run nnxs train configs/bbnn_core.toml --seeds 1,2,3,4,5 [--scheme element_out|experiment_out]
+name = "bbnn_core"
+seed = 1
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true
+z_min = 0
+z_max = 200
+train_filter = ""
+train_on_raw = false
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "bbnn"
+
+[model.params]
+hidden = [224, 224, 224, 224]
+activation = "silu"
+dropout = 0.15847170611187472
+learning_rate = 0.005462491075779004
+weight_decay = 2.113381560807217e-05
+rel_floor = 0.05
+abs_floor_mb = 1.0
+max_epochs = 2000
+patience = 100
+loss = "chi2"
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

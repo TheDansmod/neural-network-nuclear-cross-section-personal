@@ -1,0 +1,22 @@
+# bbnn_core_untuned: corrected BB-NN with default hyper-parameters (no tuning); smoke test and reference for tuning
+# Run: uv run nnxs train configs/bbnn_core_untuned.toml --jobs 5 --seeds 1,2,3,4,5
+name = "bbnn_core_untuned"
+seed = 1
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "bbnn"
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

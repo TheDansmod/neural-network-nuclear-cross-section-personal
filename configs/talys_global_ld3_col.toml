@@ -1,0 +1,27 @@
+# talys_global_ld3_col: TALYS psfglobal y, ldmodel 3 + colenhance y (Bose-gas Kvib): isolates the Kvib choice of global_egsm (reference global_ld3); lanthanides only. Needs the global_ld3_col TALYS runs (plan 1.0a, 5.3)
+# Run: uv run nnxs train configs/talys_global_ld3_col.toml --seeds 1,2,3,4,5 [--scheme element_out|experiment_out]
+name = "talys_global_ld3_col"
+seed = 1
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true
+z_min = 57
+z_max = 71
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "talys"
+
+[model.params]
+variant = "global_ld3_col"
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

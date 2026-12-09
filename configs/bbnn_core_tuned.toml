@@ -1,0 +1,26 @@
+# bbnn_core_tuned: corrected BB-NN with nested Optuna tuning inside each outer fold (plan 3.2, 3.4 item 3)
+# Run: uv run nnxs train configs/bbnn_core_tuned.toml --jobs 5
+name = "bbnn_core_tuned"
+seed = 1
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "bbnn"
+
+[model.params]
+n_trials = 20
+inner_k = 3
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

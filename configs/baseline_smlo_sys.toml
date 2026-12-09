@@ -1,0 +1,23 @@
+# Zero-parameter physics baseline: sigma(gamma,n) = SMLO-systematics photoabsorption
+# (deflib deformation). Used to verify the Phase 2 infrastructure end to end and as the
+# reference that every model must beat. Run: uv run nnxs train configs/baseline_smlo_sys.toml
+name = "baseline_smlo_sys"
+seed = 20261208
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true  # required: see reports/normalisation_fold_leakage.csv
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "smlo_sys"
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

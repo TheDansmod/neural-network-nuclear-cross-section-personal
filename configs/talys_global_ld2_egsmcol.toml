@@ -1,0 +1,27 @@
+# talys_global_ld2_egsmcol: TALYS psfglobal y, ldmodel 2 + colenhance y + kvibmodel 1 (reference global_ld2); lanthanides only. Needs the global_ld2_egsmcol TALYS runs (plan 1.0a, 5.3)
+# Run: uv run nnxs train configs/talys_global_ld2_egsmcol.toml --seeds 1,2,3,4,5 [--scheme element_out|experiment_out]
+name = "talys_global_ld2_egsmcol"
+seed = 1
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true
+z_min = 57
+z_max = 71
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "talys"
+
+[model.params]
+variant = "global_ld2_egsmcol"
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

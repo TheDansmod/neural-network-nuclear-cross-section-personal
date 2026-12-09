@@ -1,0 +1,159 @@
+# The Phase 3 comparison report (plan 3.2 / 3.4 item 8).
+# Run: uv run nnxs report configs/reports/bbnn_cv.toml  (after scripts/phase3_runs.sh)
+title = "Phase 3: black-box NN (BB-NN) cross-validation"
+out = "reports/bbnn_cv.md"
+reference = "bbnn_core"
+metrics = ["ln_rms", "chi2_per_point", "ln_bias"]
+n_boot = 10000
+preamble = """
+Every model below predicts nuclei it has not seen: whole nuclei (k-fold), whole elements
+(element-out, 14 lanthanide elements) or every nucleus of one multi-isotope experiment
+(experiment-out, overlapping folds; a nucleus held out by several experiments counts once,
+with the mean of its fold metrics). Targets are fold-normalised (D15). Windows: W1
+threshold, W2 flank, W3 peak, W4 above S2n (plan section 0). ln_rms = RMS of ln(pred/exp)
+on points with sigma > 2 dsigma; chi2_per_point uses the total uncertainty; ln_bias is
+signed (positive = over-prediction).
+
+`talys_default` is LEAKY for measured nuclei (psfglobal n reads the experimental GDR fits
+and the tuned PSF tables, plan A.2-5): it is shown as the thesis-style comparison, not as a
+fair baseline. `talys_global` and the analytic baseline are data-independent.
+"""
+
+[[section]]
+title = "Nucleus 5-fold: BB-NN against the baselines"
+scheme = "nucleus_kfold"
+models = [
+    "bbnn_core",
+    "bbnn_core_untuned",
+    "gbt_core",
+    "baseline_smlo_sys",
+    "baseline_d1m",
+    "analytic_global",
+    "talys_global",
+    "talys_default",
+]
+
+[[section]]
+title = "Element-out (all isotopes of one lanthanide element held out)"
+scheme = "element_out"
+notes = "Only lanthanide nuclei are held out here, so the medians are over the 39 measured lanthanides."
+models = [
+    "bbnn_core",
+    "gbt_core",
+    "baseline_smlo_sys",
+    "baseline_d1m",
+    "analytic_global",
+    "talys_global",
+    "talys_default",
+]
+
+[[section]]
+title = "Experiment-out (every nucleus of one multi-isotope experiment held out)"
+scheme = "experiment_out"
+models = [
+    "bbnn_core",
+    "gbt_core",
+    "baseline_smlo_sys",
+    "baseline_d1m",
+    "analytic_global",
+    "talys_global",
+    "talys_default",
+]
+
+[[section]]
+title = "Ablations (nucleus 5-fold, 5 seeds, paired against bbnn_core)"
+scheme = "nucleus_kfold"
+notes = """
+Interpretation rule (plan 3.2): a physics statement such as "the network uses LD
+information" is made only if removing the group significantly worsens the held-out error
+in the window where physics says it should matter (LD -> W1, GDR -> W3).
+`bbnn_train_*` models are trained on a subset or on un-normalised targets but scored on
+the same held-out points as `bbnn_core`.
+"""
+models = [
+    "bbnn_core",
+    "bbnn_drop_identity",
+    "bbnn_drop_thresholds",
+    "bbnn_drop_deformation",
+    "bbnn_drop_gdr_sys",
+    "bbnn_drop_ld_nucleus",
+    "bbnn_drop_sigma_abs",
+    "bbnn_drop_ld_point",
+    "bbnn_drop_residual_role",
+    "bbnn_drop_identity+thresholds",
+    "bbnn_drop_gdr_sys+sigma_abs",
+    "bbnn_core+micro",
+    "bbnn_train_no_flagged",
+    "bbnn_train_no_brems",
+    "bbnn_train_raw",
+    "bbnn_loss_log_mse",
+]
+
+[[section]]
+title = "Ablation: D0-fitted level-density parameters (covered subset only)"
+scheme = "nucleus_kfold"
+reference = "bbnn_core_fitted_subset"
+notes = "Both models train and are scored only on points whose target and residual have the fitted parameters."
+models = ["bbnn_core_fitted_subset", "bbnn_core+fitted_ld"]
+
+[[section]]
+title = "TALYS level-density models (lanthanides, psfglobal y: sigma_abs equal to within 0.3 % in W1, D20)"
+scheme = "nucleus_kfold"
+reference = "talys_global_lanthanides"
+notes = """
+`talys_global_lanthanides` is `global` (ldmodel 1) on the lanthanides. These are not
+trained models; the k-fold only fixes the fold normalisation. The proper LD-model study
+is Phase 5.3.
+"""
+models = [
+    "talys_global_lanthanides",
+    "talys_global_ld2",
+    "talys_global_ld3",
+    "talys_global_ld4",
+    "talys_global_ld5",
+    "talys_global_ld6",
+    "talys_global_ld7",
+]
+
+[[section]]
+title = "TALYS explicit collective enhancement, EGSM-like (lanthanides, psfglobal y)"
+scheme = "nucleus_kfold"
+reference = "talys_global_ld3"
+notes = """
+Plan 1.0a. `talys_global_egsm` = ldmodel 3 + colenhance y + kvibmodel 1 (the closest TALYS
+analogue of the RIPL/EMPIRE EGSM); `talys_global_ld3_col` = the same with TALYS's default
+Bose-gas K_vib. Both are paired against `talys_global_ld3` (effective GSM). The colenhance-y
+tables have D0-fitted a for fewer nuclei (23-29 of 55 vs 46-51), so these variants lean
+more on global systematics.
+"""
+models = ["talys_global_ld3", "talys_global_egsm", "talys_global_ld3_col"]
+
+[[section]]
+title = "TALYS LD models with the EGSM-like enhancement (lanthanides, psfglobal y)"
+scheme = "nucleus_kfold"
+reference = "talys_global_lanthanides"
+notes = "Does the LD ranking survive explicit collective enhancement? ld1/ld2 with colenhance y + kvibmodel 1, against `global` (ldmodel 1, no enhancement)."
+models = [
+    "talys_global_lanthanides",
+    "talys_global_ld1_egsmcol",
+    "talys_global_ld2",
+    "talys_global_ld2_egsmcol",
+    "talys_global_egsm",
+]
+
+[[section]]
+title = "Thesis replica (diagnostic only): Sm-149 held out"
+scheme = "thesis"
+reference = "thesis_mlp_core"
+notes = """
+The thesis set-up on its 10 nuclei, with the LEAKY experimental-GDR feature and with the
+core features. One held-out nucleus: no interval over nuclei is possible; the seed spread
+is the only uncertainty.
+"""
+models = ["thesis_mlp_core", "thesis_mlp_leaky"]
+
+[[section]]
+title = "Thesis replica (diagnostic only): 5-fold over the 10 thesis nuclei"
+scheme = "nucleus_kfold"
+reference = "thesis_mlp_core"
+models = ["thesis_mlp_core", "thesis_mlp_leaky"]

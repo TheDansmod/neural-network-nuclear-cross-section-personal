@@ -1,0 +1,29 @@
+# thesis_mlp_leaky: DIAGNOSTIC thesis replica (plan 3.1), never a reported model. Thesis set-up
+# (linear output on standardised log1p sigma, MSE, Adam, batch 32, <= 100 epochs, early
+# stopping and model selection on the TRAINING loss, 15 tuning trials) on the thesis's 10
+# nuclei, with the LEAKY experimental-GDR feature.
+# Run: uv run nnxs train configs/thesis_mlp_leaky.toml --seeds 1,2,3,4,5 --scheme thesis
+#      uv run nnxs train configs/thesis_mlp_leaky.toml --seeds 1,2,3,4,5 --scheme nucleus_kfold
+name = "thesis_mlp_leaky"
+seed = 1
+
+[data]
+feature_set = "leaky_expgdr"
+point_filter = "thesis_nuclei"
+allow_leaky = true
+fold_normalisation = true
+
+[split]
+scheme = "thesis"
+k = 5
+
+[model]
+kind = "thesis_mlp"
+
+[model.params]
+n_trials = 15
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

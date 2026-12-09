@@ -1,0 +1,45 @@
+# bbnn_ensemble: Phase 4 deep ensemble of heteroscedastic BB-NNs with a per-data-set normalisation
+# random effect (models/uq.py; plan 4.1). Network hyper-parameters = configs/bbnn_core.toml (the
+# chi^2-tuned BB-NN), not re-tuned for the NLL; 10 members, each on a bootstrap over the training nuclei.
+# Cost: ~10x a bbnn_core fit per fold.
+# Run: uv run nnxs train configs/bbnn_ensemble.toml --seeds 1,2,3,4,5 --jobs 5 [--scheme element_out|experiment_out]
+name = "bbnn_ensemble"
+seed = 1
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true  # required: the fold tables carry norm_dataset_rel_unc
+z_min = 0
+z_max = 200
+train_filter = ""
+train_on_raw = false
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "bbnn_ensemble"
+
+[model.params]
+hidden = [224, 224, 224, 224]
+activation = "silu"
+dropout = 0.15847170611187472
+learning_rate = 0.005462491075779004
+weight_decay = 2.113381560807217e-05
+abs_floor_mb = 0.5
+beta_nll = 0.0
+random_effect = true
+tau_reference = 0.05  # LCS budget 4.3-4.4 % (flux 3, efficiency 3, thickness ~1), rounded up; references.md Phase 4
+tau_unnormalised = 0.15  # single-experiment groups log-sd 0.15; IAEA-2019 S/L 0.76-1.34
+max_epochs = 2000
+patience = 100
+n_members = 10
+bootstrap = true
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

@@ -1,0 +1,22 @@
+# gbt_core: gradient-boosted trees on the core features: the non-network baseline (plan 3.2)
+# Run: uv run nnxs train configs/gbt_core.toml --jobs 5 --seeds 1,2,3,4,5
+name = "gbt_core"
+seed = 1
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "gbt"
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

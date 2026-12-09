@@ -1,0 +1,25 @@
+# talys_global: TALYS-2.2 psfglobal y (data-independent PSF; the Phase 5 prior)
+# Run: uv run nnxs train configs/talys_global.toml --seeds 1,2,3,4,5 [--scheme element_out|experiment_out]
+name = "talys_global"
+seed = 1
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "talys"
+
+[model.params]
+variant = "global"
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true
