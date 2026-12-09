@@ -52,3 +52,6 @@ docs/old_output_can_del.txt
 # Phase 4 sharded runs (scripts/ci_phase4.py): generated trial configs and local outputs
 /configs/ci_trial/
 /ci-out/
+# don't include empire pdf and report
+docs/empire.pdf
+docs/report/
