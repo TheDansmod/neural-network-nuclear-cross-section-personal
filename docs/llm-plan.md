@@ -49,9 +49,15 @@ measured nuclei dominate.
 | **1** | TALYS remediation and baseline ingestion | 0, A | **done 2026-12-09**: all 1,291 runs ok (15 variants + 4 EGSM-like), final `talys-parse` passes with 26 documented exceptions (D18, D20); EGSM-like variants run (§1.0a results) |
 | **2** | Shared modelling infrastructure: splits, metrics, run records | 0 | **done 2026-12-08** (§2.6) |
 | **3** | Black-box NN (BB-NN), corrected thesis approach | 1, 2 | **done 2026-12-09** (gate passed; commit by the user): §3.4–3.5, `reports/bbnn_cv.md`, README "Phase 3" |
-| **4** | Uncertainty quantification (ensembles; BNN as a controlled comparison) | 3 | **in progress**: code merged (`208073f`); τ widths checked against the literature and revised (§4.3); real-data runs started 2026-12-09; comparisons, report and literature audit open (§4.3) |
-| **5** | Recommended approach: TALYS-residual model, parametric model, LD-model study | 1–4 | open |
-| **6** | Clean-up, tightening, final verification | all | open |
+| **4** | Uncertainty quantification (ensembles; BNN as a controlled comparison) | 3 | **done 2026-12-09** (§4.4) |
+| **5** | Recommended approach: TALYS-residual model, parametric model, LD-model study | 1–4 | **done 2026-12-10** (§5.5, gate passed) |
+| **5C** | Close-out of the project: the planned tests not yet run, open loose ends, noise floor | 5 | open (Part I) |
+| **6** | Clean-up, tightening, final verification: completes the thesis work | 5C | open (Part I) |
+| **7** | Exploration: tests that decide the direction after the thesis | 5C (C2) | open (Part II) |
+
+**Part I** (5C, 6) closes the project as started, leaving as few loose ends as possible.
+**Part II** (7) is exploratory: experiments and scoping only, to choose what comes next; no
+commitment beyond its decision note.
 
 **Every phase ends with a gate:**
 1. All of its tests are green: `uv run pytest`, `uv run ruff check src tests main.py`,
@@ -1617,9 +1623,65 @@ grid predictions `predictions/residual_talys_global_20261210T054234Z/`. PDF reco
   integral along each chain (model = TALYS × 1.1–1.26, smooth); a check limitation.
 - **Literature:** all Phase 5 rows in `references.md`, plus a recency check of older
   references (2026-12-10).
-- Open → Phase 6: D19 W4 test on sorting-free/(γ,xn) targets (planned in 5.1, not run); D8;
+- Open → Phase 5C (close-out): D19 W4 test on sorting-free/(γ,xn) targets (planned in 5.1, not run); D8;
   σ₁ offset in the GDR validation; smoothness check vs base trend; ldmodel 8; prospective test
   on the 2025–26 SLEGS lanthanide data; two unread 2025 BNN photoneutron papers.
+
+### 5.6 Next steps
+
+Moved to Phase 5C (close-out), Phase 6 and Phase 7 (exploration) below (2026-12-10).
+
+---
+
+## Phase 5C: Close-out (Part I; proposed 2026-12-10)
+
+Goal: finish what Phases 3–5 started, so that the thesis work has no untested plan item and no
+unexplained number. Each item states the result that closes it. Estimates: agent working time
+(coding, analysis, writing), compute (local with 4 workers and the thermal guard / GitHub
+Actions wall-clock), and search/reading. Agent time is a rough guide, not a commitment.
+
+### 5C.0 Starting point: how much room is there above TALYS?
+
+A first estimate of the noise floor
+(2026-12-10, command below): for every nucleus with ≥ 2 data sets (≥ 5 points each),
+normalised cross sections of each pair of data sets are compared on their common energy range
+(linear interpolation), ln-RMS per window, median over pairs per nucleus, then median over
+nuclei. If two sets have independent errors of equal size, one set's error is that value /√2.
+
+| window | nuclei | data-vs-data ln-RMS | one-set floor (÷√2) | TALYS `global` | residual model | headroom left (residual − floor) |
+|---|---|---|---|---|---|---|
+| W1 threshold | 60 | 0.275 | ≈ 0.19 | 0.282 | 0.269 | ≈ 0.08 |
+| W2 flank | 30 | 0.152 | ≈ 0.11 | 0.138 | 0.165 | ≈ 0.05 (TALYS ≈ 0.03) |
+| W3 peak | 50 | 0.159 | ≈ 0.11 | 0.187 | 0.149 | ≈ 0.04 |
+| W4 above S₂ₙ | 24 | 0.707 | ≈ 0.50 | 0.887 | 0.476 | ≈ 0 |
+
+(model columns: median per-nucleus ln-RMS, nucleus k-fold, `reports/model_comparison.md`).
+Reading: below S₂ₙ TALYS is within ~0.1 of what the data allow; the residual model took about
+half of the peak headroom and a sixth of the threshold headroom; above S₂ₙ the models are
+already at the data's own disagreement. Caveats: √2 assumes independent, equal errors
+(same-laboratory pairs are correlated, so the floor may be lower); only nuclei with several
+data sets enter; the floor is an estimate, not a bound. Command:
+`uv run python scripts/noise_floor_estimate.py` (to become `evaluation/noise_floor.py` with a test, C1).
+
+| Item | What closes it | Agent time | Compute (local / CI) | Search |
+|---|---|---|---|---|
+| **C1. Noise floor, done properly** | `evaluation/noise_floor.py` + test; per-facility pairs (LCS–LCS, LCS–Livermore, Livermore–Saclay); bootstrap interval over nuclei; the floor on the same rows as the model metrics; a reference line in every comparison table | 2–3 h | < 5 min / – | 0.5 h (IAEA-2019 on inter-laboratory scatter) |
+| **C2. D19: physics or sorting?** (planned in 5.1, not run) | (a) the frozen residual model's W4 correction scored separately on LCS (sorting-free) and positron-annihilation points of held-out nuclei; (b) retrain with W4 restricted to sorting-free data, and with a (γ,xn) target where measured (needs a (γ,2n)/(γ,xn) data build); (c) compared with Gheorghe 2026. Pre-declared reading: a correction that survives on sorting-free data = a TALYS 1n/2n deficit; one that vanishes = sorting bias dominates W4 | (a) 1 h; (b) 5–7 h incl. the data build | (a) minutes; (b) data build ~0.5 h, 3 variants × k-fold 5 seeds ≈ 30 min, element-out ≈ 25 min each / CI not needed | 1–2 h (multiplicity sorting, Varlamov criteria, recent LCS (γ,2n) data) |
+| **C3. Prospective test** | frozen residual model and TALYS scored on lanthanide data published after the snapshot (SLEGS ¹⁶⁹Tm, ¹⁴¹Pr; ¹⁵⁹Tb if available); first check that none is in the pinned EXFOR snapshot. Closes "does the W1 gain hold on unseen modern data?" | 2–3 h (+2 h if the data must be digitised from figures) | ~2 min / – | 1–2 h (EXFOR entries, tables in the papers) |
+| **C4. What does the correction depend on?** | partial dependence / attribution of g on β₂, distance to shell closures, A, E − Sₙ; TALYS residuals against the same variables; compared with known TALYS/SMLO deficiencies. Closes "physics or noise in the correction" | 3–4 h | ~15 min / – | 1–2 h |
+| **C5. W2 degradation** | cause found (correction smoothness across windows vs a few data sets); a window-aware variant tested only if the cause calls for it | 2–3 h | 10–30 min / – | – |
+| **C6. Laboratory scale factors** | Livermore / Saclay / LCS relative scales with intervals from the fitted c_d, compared with Berman & Fultz (Saclay ~10 % above Livermore), Gheorghe 2026 (Livermore ~10 % low) and SLEGS ²⁰⁹Bi (Livermore 18 % low at the peak) | 2 h | none (existing runs) | 0.5 h |
+| **C7. Loose ends** | D8 traced in the TALYS source; the −0.3 offset in ln σ₁ of the GDR validation explained (RIPL table conventions); smoothness check compares with the base's trend (+ re-run predict); `no_re` element-out; experiment-out seeds 2–5 for the residual and parametric models (the ensemble's optional); ldmodel 8 availability checked; the physics-informed BNN paper read when obtained | 6–9 h | `no_re` element-out ~5–6 h / ~1 h; residual + parametric experiment-out seeds 2–5 ~2.5 h / ~0.5 h; ensemble experiment-out seeds 2–5 (optional) ~20 h / ~1.5 h | 1 h (ldmodel 8, TALYS releases) |
+| **C8. Results into the record** | report ch. 10/11, README, plan §5.5 updated; every close-out number regenerated by a command | 3–4 h | ~10 min (reports, LaTeX) | – |
+
+**Totals (5C):** agent ~3–4 working days; compute ≈ 9–10 h local (≈ 30 h with the optional
+ensemble experiment-out), or ≈ 1–2 h of local short runs plus ≈ 2–3 h on CI for the long
+ensemble runs; search ≈ 6–9 h. Order: C1 → C2 (decides part of Phase 7) → C3, C6 → C4, C5 →
+C7 (CI jobs can run in parallel with C1–C6) → C8.
+
+**Gate (5C):** every item closed with its stated evidence or recorded as open with a reason;
+the discrepancy register and the report's "remaining work" chapter list nothing that was
+planned but not run.
 
 ---
 
@@ -1632,14 +1694,17 @@ grid predictions `predictions/residual_talys_global_20261210T054234Z/`. PDF reco
    - no magic numbers outside `config/`;
    - `ruff` (ALL, with the existing ignores), `ty`, zero warnings.
 2. **Tests:**
-   - coverage ≥ 85 % for `src/` excluding `exploration/` (currently 68 %);
+   - coverage ≥ 85 % for `src/` excluding `exploration/` (77 % on 2026-12-10, 372 tests);
    - mutation-test spot check (`mutmut`) on `physics/`, `models/splits.py` and
      `evaluation/metrics.py`;
    - add Hypothesis property tests where they are missing (splits, metrics, interpolation);
    - integration markers: `data`, `talys`, `slow`. CI runs the unit tests; a documented manual
      job runs `data`.
 3. **Reproducibility audit:**
-   - a fresh clone: `uv sync && nnxs all && nnxs talys-parse && nnxs train configs/final_*.toml`;
+   - a fresh clone: `uv sync && nnxs all && nnxs talys-parse && nnxs train configs/final_*.toml`
+     (final models: `residual_talys_global` as reported, `bbnn_ensemble` as the black-box
+     reference); the TALYS runs either re-run in full (1,291 runs) or a pre-declared subset
+     (the 55 `global` runs) with the rest checked by checksum;
    - processed tables are byte-identical;
    - model metrics are equal within the seed spread (CPU determinism).
 4. **Leakage audit (checklist, signed off in the README):**
@@ -1673,6 +1738,49 @@ grid predictions `predictions/residual_talys_global_20261210T054234Z/`. PDF reco
    - all tests green on a clean environment;
    - all reports regenerated from commands;
    - a reviewer (not the author) re-runs one fold end to end and matches the reported metric.
+
+
+**Estimates (Phase 6):**
+
+| Item | Agent time | Compute (local / CI) | Search |
+|---|---|---|---|
+| 1. Code clean-up | 4–6 h | – | – |
+| 2. Tests: 77 → 85 % coverage, Hypothesis, `mutmut` spot checks | 8–12 h | mutmut 1–3 h / ~1 h (CI preferred: CPU-heavy) | – |
+| 3. Reproducibility (fresh clone, byte-identical tables, retrain final models) | 3–4 h (+1–2 h to set up TALYS on a CI runner, if the full re-run is chosen) | data build 0.5–1 h; final models ~1.5 h / ~20 min; TALYS full re-run ~14 h on 6 cores / ~1–2 h sharded, or the 55 `global` runs ~40 min | – |
+| 4. Leakage audit | 2–3 h | – | – |
+| 5. Physics audit | 2–3 h | – | 0.5 h |
+| 6. Logging audit, `docs/walkthrough.md` | 3 h | ~1 h (INFO runs) | – |
+| 7. Documentation | 3 h | – | – |
+| 8. References audit, `scripts/verify_claims.py` | 5–6 h | minutes | 6–10 h (rows still at abstract level; some need PDFs from the user) |
+| 9. Final gate | 1 h | ~1 h (full test suite, reports) | – |
+
+**Totals (Phase 6):** agent ~5–7 working days; compute ≈ 4–6 h local without the full TALYS
+re-run (≈ 18–20 h with it), or ≈ 3–5 h on CI including TALYS; search ≈ 6–10 h. Needs from the
+user: CI triggers, any paywalled PDFs the references audit turns up, and a reviewer other than
+the author for item 9.
+
+---
+
+## Phase 7: Exploration (Part II; proposed 2026-12-10)
+
+Goal: decide, with evidence, where the machinery built here (pinned data, held-out nuclei and
+elements, a physics base with a learned correction, calibrated uncertainties) is most likely
+to give a result well above the data's noise floor. Experiments and scoping only; the phase
+ends with a decision note, not a new model line. Phase 5C.0 shows the room above TALYS for
+σ(γ,n) below S₂ₙ is ≲ 0.1 in ln-RMS, so this phase looks elsewhere or at the 1n/2n sharing.
+
+| Item | What it decides | Agent time | Compute (local / CI) | Search |
+|---|---|---|---|---|
+| **X1. Headroom survey (scoping, no training)** | for each candidate observable: TALYS `global` error, the data floor (C1 method), number of nuclei with data, data availability (RIPL-3/4 D₀ and Γ_γ files are local; MACS from KADoNiS/ASTRAL; Oslo PSF/LD), and prior ML work (novelty). Candidates: s-wave spacing D₀ (global LD f_rms 1.7–2.3, RIPL-3 §VI), Γ_γ, MACS (F_rms up to ~2, Koning & Goriely 2025), photon strength below Sₙ, (γ,2n)/(γ,xn) | 4–6 h | none for published TALYS errors; optional TALYS neutron-capture runs for ~300 nuclides ~5–10 h / ~1 h sharded | 6–10 h |
+| **X2. 1n/2n sharing with UQ** (only if C2 points to physics) | (γ,n) and (γ,2n) modelled jointly as corrections to TALYS with σ_abs fixed and a learned sharing; how large TALYS's sharing error is, with intervals, on held-out nuclei | 1–1.5 days | k-fold + element-out ~1–2 h / ~0.5 h | 2–3 h |
+| **X3. Pilot on the best X1 candidate** | a small held-out pilot (TALYS base + correction, same protocol) on the observable with the largest headroom × data × novelty; whether the gain over TALYS is many times the noise floor | 3–5 days (new data pipeline, configs, tests) | 2–6 h / < 1 h | 2–4 h |
+| **X4. Decision note** | direction chosen: X2, the X3 observable, or stop; with the numbers behind it | 2 h | – | – |
+
+**Totals (Phase 7):** X1 + X4 ≈ 1–1.5 working days and 6–10 h of search; X2 and X3 add
+1–1.5 and 3–5 days. Compute is small except the optional TALYS neutron runs (CI).
+
+**Rules carried over:** the same verification rules (§R), held-out nuclei and elements,
+selection on training data only, and a pre-declared reading for every test.
 
 ---
 
