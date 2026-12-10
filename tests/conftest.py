@@ -20,7 +20,9 @@ Logging during the test session uses the project defaults (console INFO, file DE
 reconfigure logging use the ``restore_logging`` fixture to put this back afterwards.
 """
 
+import tempfile
 from collections.abc import Iterator
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -32,7 +34,9 @@ from nn_nuclear_xs.utils.logger_setup import setup_logging
 if TYPE_CHECKING:
     from loguru import Record
 
-setup_logging(LogConfig())
+# the test session logs to a temporary directory, not the project's logs/ (Phase 6 logging audit)
+TEST_LOG_CONFIG = LogConfig(log_dir=Path(tempfile.mkdtemp(prefix="nnxs-test-logs-")))
+setup_logging(TEST_LOG_CONFIG)
 
 
 @pytest.fixture
@@ -52,4 +56,4 @@ def log_records() -> Iterator[list["Record"]]:
 def restore_logging() -> Iterator[None]:
     """Re-apply the session's logging set-up after a test that changed it."""
     yield
-    setup_logging(LogConfig())
+    setup_logging(TEST_LOG_CONFIG)

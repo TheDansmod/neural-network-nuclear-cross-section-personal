@@ -160,9 +160,11 @@ def oracle_per_nucleus(
             others = [_interp_inside(e, o, s.value_column) for n, o in sets.items() if n != name]
             with np.errstate(invalid="ignore"):
                 logs = np.log(np.vstack(others))
-            pred = np.exp(np.nanmean(logs, axis=0)) if np.isfinite(logs).any() else None
-            if pred is None:
+            covered = np.isfinite(logs).any(axis=0)  # energies some other set covers
+            if not covered.any():
                 continue
+            pred = np.full(e.shape, np.nan)
+            pred[covered] = np.exp(np.nanmean(logs[:, covered], axis=0))
             ok = np.isfinite(pred) & _scored(target, s)
             ln_parts.append(np.log(target[s.value_column].to_numpy()[ok] / pred[ok]))
             win_parts.append(target["window"].to_numpy()[ok])

@@ -56,18 +56,16 @@ import numpy as np
 import numpy.typing as npt
 from loguru import logger as log
 
-from nn_nuclear_xs.physics.constants import ALPHA2_PER_BETA2, PSF_TO_SIGMA_MB_MEV2, TRK_MB_MEV
+from nn_nuclear_xs.physics.constants import (
+    ALPHA2_PER_BETA2,
+    DANOS_INTERCEPT,
+    DANOS_SLOPE,
+    PSF_TO_SIGMA_MB_MEV2,
+    SPHERICAL_BETA2_MAX,
+    TRK_MB_MEV,
+)
 
 FloatArray = npt.NDArray[np.float64]
-
-# RIPL treats |beta2| <= 0.001 as spherical (single component); the smallest deformation
-# given two components in the RIPL table is 0.002
-# danish doubt: should this not be considered as a configurable value and put in config?
-# or in the constants page?
-# Answer: not config: it is RIPL's convention, and changing it would make our systematics
-# disagree with the RIPL table they are verified against. It belongs with the other
-# fixed constants (constants.py); the move is tracked for the Phase 6 clean-up.
-SPHERICAL_BETA2_MAX: float = 0.0015
 
 
 class LorentzianModel(StrEnum):
@@ -156,9 +154,7 @@ def gdr_systematics(
     # if the nucleus is not spherical
     alpha2 = ALPHA2_PER_BETA2 * beta2
     axis_ratio = (1.0 + alpha2) / (1.0 - alpha2 / 2.0)
-    # danish doubt: these values should go in the constants page
-    # (answer: Danos-Okamoto coefficients, see the module docstring; move in Phase 6)
-    d = 0.911 * axis_ratio + 0.089
+    d = DANOS_SLOPE * axis_ratio + DANOS_INTERCEPT
     e_a = 3.0 * e_mean / (1.0 + 2.0 * d)  # vibration along the symmetry axis
     e_b = d * e_a  # vibration perpendicular to the symmetry axis (two modes)
     s = k.total_strength

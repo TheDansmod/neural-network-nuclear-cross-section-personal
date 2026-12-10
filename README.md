@@ -1,5 +1,65 @@
 # Nuclear Cross-Section Modelling
 
+Predicting the photoneutron cross section σ(γ,n) of lanthanides, with calibrated uncertainties,
+and comparing it honestly with the TALYS reaction code on nuclei the models have not seen. The
+sections after "Setup and Running" are a dated log of the work (Data phase, Phases 0–5C); the
+full record is the LaTeX report in `docs/report/` (local), the plan is `docs/llm-plan.md` and
+every source and check is in `docs/references.md`.
+
+## Results at a glance
+
+Median per-nucleus ln-RMS on held-out nuclei (nucleus 5-fold, 5 seeds; 107 targets, Z = 40–83).
+W1 = threshold (Sₙ to Sₙ + 3 MeV), W2 = flank, W3 = GDR peak, W4 = above S₂ₙ.
+Source: `reports/model_comparison.md` (`uv run nnxs phase5-report`).
+
+| Model | W1 | W2 | W3 | W4 | all |
+|---|---|---|---|---|---|
+| TALYS-2.2 `global` (data-independent photon strength) | 0.282 | 0.138 | 0.187 | 0.887 | 0.396 |
+| Phase 4 deep ensemble (black box) | 0.298 | 0.146 | 0.159 | 0.467 | 0.304 |
+| **TALYS + learned correction (reported model)** | **0.269** | 0.165 | **0.149** | 0.476 | 0.309 |
+| One data set against another (the data's own disagreement) | 0.275 | 0.152 | 0.159 | 0.63 | — |
+
+- The reported model beats TALYS at threshold on held-out nuclei, elements and experiments
+  (about 2 %), and at the peak on two of the three; it ties the black box in accuracy, keeps
+  TALYS's threshold behaviour and gives intervals that stay calibrated on held-out elements.
+- The gain is small because on these data TALYS is already close to the measurements' own
+  disagreement. Against modern laser-Compton data only, the black box is worse than TALYS at
+  threshold and the reported model is not.
+- Above S₂ₙ TALYS puts too little strength into (γ,n); the deficit is also seen in
+  sorting-free data, so it is a TALYS physics issue rather than a data artefact.
+- No TALYS level-density model is better than the default at threshold on reference-quality
+  data.
+
+## Reproducing the results
+
+In order (each step's outputs are inputs of the next; long steps can run on GitHub Actions,
+see "Phase 4 runs" and "Phase 5 runs" below):
+
+1. `uv sync`, `uv run nnxs all` (data; byte-identical tables).
+2. TALYS: `uv run nnxs talys-inputs`, `NNXS_TALYS=… uv run nnxs talys-run` (≈ 13 h on 8 cores),
+   `uv run nnxs talys-check`, `uv run nnxs talys-parse`.
+3. Phase 3 baselines and networks: `bash scripts/phase3_runs.sh`.
+4. Phase 4 ensembles: `bash scripts/phase4_runs.sh`, then `uv run nnxs uq-report`.
+5. Phase 5 models: `bash scripts/phase5_runs.sh`, then `uv run nnxs phase5-report` and
+   `uv run nnxs report configs/reports/model_comparison.toml`.
+6. Checks: `uv run pytest` (unit + integration; `tests/integration/test_reports_real.py`
+   regenerates the reports from `runs/` and compares them with the committed ones), and
+   `uv run python scripts/verify_claims.py` (the numbers quoted in this README).
+
+Keep `scripts/thermal_guard.sh` running during long local runs.
+
+## Known limitations
+
+- 8 % of the points come from data sets that could not be normalised to a reference facility.
+- One normalisation factor per facility cannot follow laboratory scales that depend on
+  energy (Livermore is about 19 % low at the GDR peak but about 8 % at threshold).
+- The TALYS grid is 0.25 MeV outside the threshold window.
+- The D₀-fitted level-density parameters cover about half of the points.
+- Results above S₂ₙ are affected by the TALYS 1n/2n sharing deficit (D19).
+- Bremsstrahlung data are weighted like other data sets (their unfolding uncertainty is not
+  modelled separately).
+- The prospective test on new data (¹⁶⁹Tm, ¹⁴¹Pr, 2026) covers two nuclei only.
+
 ## Setup and Running
 
 1. Clone the repository and install [`uv`](https://docs.astral.sh/uv/).
@@ -978,11 +1038,12 @@ Report: `reports/uq_calibration.md` (`uv run nnxs uq-report`); accuracy against 
 - **Accuracy:** better than the single tuned network in every window (k-fold; significant in
   W3 and W4, where the Phase 3 heavy tail disappears: mean Δ ln-RMS −0.33).
 - **Calibration (nucleus level):** 95 % intervals calibrated in every split (0.957–0.966);
-  68 % intervals over-cover in k-fold (0.765) and experiment-out (0.743), nominal in
+  68 % intervals over-cover in k-fold (0.765) and experiment-out (0.735, 5 seeds), nominal in
   element-out (0.685). Quantile recalibration fitted on out-of-bag predictions passes the gate
   for k-fold and experiment-out but under-covers element-out (0.601): stated limitation.
 - **Random effect:** same accuracy; without it the held-out NLL is slightly better on k-fold
-  (the decision rule's outcome, recorded; element-out of that variant still open).
+  (the decision rule's outcome, recorded); on element-out it does not win (NLL better,
+  coverage error not), so the random effect is kept.
 - The out-of-bag recalibration shortcut agrees with true nested CV (T within 0.05).
 
 ## Phase 5: physics-anchored models (results, 2026-12-10)

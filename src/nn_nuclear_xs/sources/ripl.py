@@ -232,18 +232,6 @@ def load_deflib_deformations(config: DataConfig) -> pd.DataFrame:
     return _loaded(frame, "deflib deformations", SMLO_E1_ZIP)
 
 
-def read_smlo_table(config: DataConfig, nuclide: Nuclide) -> pd.DataFrame:
-    """Tabulated RIPL SMLO E1 strength at T = 0 for one nucleus (validation only)."""
-    name = f"smlo_E1/fe1_the_{nuclide.z:03d}_{nuclide.a:03d}_photoabs_h_SMLO.dat"
-    with zipfile.ZipFile(_path(config, SMLO_E1_ZIP)) as archive:
-        lines = archive.read(name).decode("ascii").splitlines()
-    rows = [
-        line.split()[:2] for line in lines if line.strip() and not line.lstrip().startswith("#")
-    ]
-    log.debug("Read SMLO table {} ({} energies)", name, len(rows))
-    return pd.DataFrame(np.array(rows, dtype=float), columns=["energy_mev", "f_e1"])
-
-
 def parse_d1m_block_text(text: str) -> dict[int, tuple[np.ndarray, np.ndarray]]:
     """Parse one per-Z D1M+QRPA file: ``{A: (E grid, f_E1 at U=0)}``."""
     out: dict[int, tuple[list[float], list[float]]] = {}

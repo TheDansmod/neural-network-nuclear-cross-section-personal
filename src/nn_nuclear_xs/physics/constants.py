@@ -34,3 +34,13 @@ TRK_MB_MEV: float = 60.0
 
 # alpha2 = sqrt(5 / 4 pi) * beta2 (first-order relation between the deformation measures)
 ALPHA2_PER_BETA2: float = math.sqrt(5.0 / (4.0 * math.pi))
+
+# RIPL treats |beta2| <= 0.001 as spherical (single GDR component); the smallest deformation
+# given two components in the RIPL table is 0.002. Not a setting: it is RIPL's convention, and
+# changing it would make our systematics disagree with the RIPL table they are verified against.
+SPHERICAL_BETA2_MAX: float = 0.0015
+
+# Danos-Okamoto ratio of the two GDR energies of a deformed nucleus,
+# E_b / E_a = 0.911 R + 0.089, R the ratio of the semi-axes (Danos 1958; Okamoto 1958)
+DANOS_SLOPE: float = 0.911
+DANOS_INTERCEPT: float = 0.089

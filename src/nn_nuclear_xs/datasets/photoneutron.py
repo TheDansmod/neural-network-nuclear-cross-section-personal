@@ -62,6 +62,7 @@ class DropReason:
     ABOVE_EMAX = "above maximum energy"
     BELOW_SN = "below S_n threshold"
     XN_DISABLED = "neutron-yield data disabled"
+    N_PLUS_NP_DISABLED = "(G,N)+(G,N+P) sum not accepted (DataSelection.accept_n_plus_np_sum)"
     XN_ABOVE_S2N = "neutron-yield data above S_2n - margin"
     DUPLICATE = "exact duplicate point (same energy and value) in data set"
     F1_VIOLATION = "physically impossible: s(g,1n) > s(g,xn)"
@@ -121,14 +122,16 @@ def _assign_selection_reasons(df: pd.DataFrame, config: DataConfig) -> pd.Series
 
     mark(~df["quantity"].isin(TARGET_QUANTITIES), DropReason.AUXILIARY)
     sf8 = df["sf8"].replace("", None)
-    mark(~sf8.isin(sel.accepted_sf8), "flux-averaged or relative (SF8=" + df["sf8"] + ")")
+    mark(~sf8.isin(sel.accepted_sf8), df["sf8"].map(DropReason.FLUX_AVERAGED.format))
+    if not sel.accept_n_plus_np_sum:
+        mark(df["quantity"].eq(Quantity.GN_NP.value), DropReason.N_PLUS_NP_DISABLED)
     if not sel.include_evaluated:
         # EVAL, or DERIV data that their own entry describes as an evaluation
         described = df["title"].str.contains("evaluat", case=False, na=False)
         mark(df["sf9"].eq("EVAL") | (df["sf9"].eq("DERIV") & described), DropReason.EVALUATED)
     mark(
         ~df["data_unit"].isin(sel.accepted_data_units),
-        "non-absolute units (" + df["data_unit"] + ")",
+        df["data_unit"].map(DropReason.UNITS.format),
     )
     mark(df["energy_heading"].eq("EN-MAX"), DropReason.ENDPOINT)
     mark(df["energy_mev"].isna() | df["sigma_mb"].isna(), DropReason.MISSING)

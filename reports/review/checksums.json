@@ -1,0 +1,6 @@
+{
+  "data/processed/bbnn_points.parquet": "8cdec63b600a325809dc1e7f1b0a89af79ee1c043e4df4f940eab3b6dac6f13f",
+  "data/processed/targets.parquet": "9678b72867055b8bac4f96744605d4b7b9b366f8285c1a3cae0d8f2890225e6f",
+  "data/processed/gamma_n_points.parquet": "c9a76bc2192a1d876f431218c1f10bb4a4753acd58403d4eaf4eb1cf9288e3ff",
+  "data/processed/talys/talys_xs.parquet": "bdc94a08575b67d1048f5b5dd00c2ab0dbf4d29946b47f73f751ee68aa078f78"
+}

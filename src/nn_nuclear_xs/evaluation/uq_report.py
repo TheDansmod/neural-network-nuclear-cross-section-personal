@@ -82,7 +82,7 @@ class Method:
 
 METHODS = (
     Method("ensemble", "bbnn_ensemble", ("nucleus_kfold", "element_out", "experiment_out")),
-    Method("ensemble, no random effect", "bbnn_ensemble_no_re", ("nucleus_kfold",)),
+    Method("ensemble, no random effect", "bbnn_ensemble_no_re", ("nucleus_kfold", "element_out")),
     Method("MC-dropout", "bbnn_mcdropout", ("nucleus_kfold", "element_out")),
     Method("last-layer Laplace", "bbnn_laplace", ("nucleus_kfold", "element_out")),
     Method("NUTS (2 x 32)", "bnn_nuts", ("nucleus_kfold",)),

@@ -1699,7 +1699,7 @@ commands named per item; report §"Close-out" in chapter 10.
 - **C2 (closed, reading: physics).** (a) Held-out median ln(data/TALYS) by E − S₂ₙ (0–2, 2–4,
   4–8, 8–20 MeV): sorting-free (LCS + activation, 10 nuclei) 0.05, 0.65, 1.13, 2.54;
   positron-annihilation (59 nuclei) 0.11, 0.48, 1.13, 2.20. (b) `configs/ablations/
-  residual_talys_global_w4free.toml` (train filter `w4_sorting_free`): C2B_RESULT. (γ,xn) target:
+  residual_talys_global_w4free.toml` (train filter `w4_sorting_free`): W4 correction median mean g 0.50 → 0.11, still better than TALYS on held-out sorting-free points (−0.060 [−0.117, −0.010], 10 nuclei) and positron points (−0.109); W1/W3 unchanged. Direction of the deficit established without sorted data; size not (sparse sorting-free data near S₂ₙ). (γ,xn) target:
   not built; the Phase 3 D19 diagnosis (TALYS reproduces (γ,xn), 20–35 % high in (γ,2n)) and (a)
   answer it; the joint model is Phase 7 X2.
 - **C3 (closed, one nucleus).** ¹⁶⁹Tm SLEGS 2026 (vendored); held-out k-fold predictions on 14
@@ -1717,9 +1717,8 @@ commands named per item; report §"Close-out" in chapter 10.
 - **C7.** D8 resolved (TALYS exclusive-channel imbalance, `binary.f90:318`, `channels.f90` §9;
   median +0.17 %, max 1.1 %). ln σ₁ offset explained (experimental S₁/S median 0.53 vs 1/3).
   Smoothness check uses prediction/TALYS ratios (`predict.talys_reference_integrals`, tests);
-  C7_PRED. ldmodel 8: still rejected upstream (2026-12-09). Residual/parametric experiment-out
-  seeds 2–5: C7_EXP. PIBNN paper read. **Open (CI):** `no_re_element` and ensemble
-  experiment-out seeds 2–5 (`scripts/ci_phase4.py`, stage added).
+  predictions re-run: 2 smoothness flags (La-138, Dy-156) instead of 10. ldmodel 8: still rejected upstream (2026-12-09). Residual/parametric experiment-out
+  seeds 2–5: done locally (13:02–15:08); experiment-out residual vs TALYS W1 −0.019 [−0.038, −0.001], W3 −0.013, quantile coverage 0.695/0.958. PIBNN paper read. **CI:** `no_re_element` and ensemble experiment-out seeds 2–5 ran on GitHub Actions (run 48500937221, 1 h 28 min, all passed): `no_re` element-out ΔNLL −0.067 [−0.154, −0.007], Δ coverage error +0.009 [−0.048, +0.041] → does not win the §B rule (random effect kept, consistent with k-fold + element-out); ensemble experiment-out 5 seeds raw 0.735/0.957, quantile 0.658/0.944 (pass). `uq_report.METHODS` now lists element-out for `no_re`.
 - **C8 (closed).** Report v0.3 (chapter 10 close-out, outlook, front matter), README, this plan;
   `docs/references.md` "Phase 5C close-out" table. 337 unit tests, ruff, ty clean.
 
@@ -1779,6 +1778,55 @@ commands named per item; report §"Close-out" in chapter 10.
    - all reports regenerated from commands;
    - a reviewer (not the author) re-runs one fold end to end and matches the reported metric.
 
+
+**Progress (2026-12-10, while the 5C runs finish):**
+- item 4 leakage audit and item 5 physics audit: written, all pass (`docs/review/audit.md`;
+  P4: 3 of 55 predictions at a threshold fraction 0.100–0.103, recorded);
+- item 7 README: "Results at a glance", "Reproducing the results", "Known limitations" added;
+- item 8 references: 13 rows raised from abstract to full-text reading (UQ methods, residual
+  learning, TPE, GBT, LD comparison; `docs/references.md`); `scripts/verify_claims.py` (13 README
+  claims; 12 confirmed, 1 waits for the regenerated Phase 5 report);
+- report regeneration test `tests/integration/test_reports_real.py` (Phase 5 selection and k-fold
+  gate, Phase 4 k-fold calibration rows regenerate exactly from `runs/`); it found and fixed a
+  bug in the new noise-floor section;
+- item 9: reviewer brief `docs/review/reviewer-brief.md`;
+- item 1: dead-code candidates listed (9, vulture incl. tests); clean-up after the local runs;
+- references: Roberts 2017, Varma & Simon 2006, Field & Welsh 2007, Tofallis 2015 read in full
+  (PDFs supplied by the user); the remaining abstract-level rows (Nix & Weigend, MacKay,
+  Wolpert, Breiman 1996, Penfold & Leiss, Prechelt, Neal) are definitional citations: documented
+  resolution "standard reference, abstract-level", no decision rests on a detail beyond it;
+- item 1 code clean-up: `accept_n_plus_np_sum` wired into the selection (it was declared but
+  never read; default unchanged), DropReason constants used instead of duplicated strings,
+  unused `COMPARATORS`, `Candidate.base_run` and `ripl.read_smlo_table` removed; rebuild
+  byte-identical (all `data/processed/*.parquet` checksums unchanged); 2 new tests;
+- item 2 coverage: **85.9 %** on the full suite (385 tests, unit + integration on the local
+  data and runs), target met; mutation spot checks still open (CI);
+- **incident and fix (2026-12-10):** `nnxs all` on this machine ran the EXFOR checkout's git
+  commands against the *project* repository (the nested `data/raw/exfor_json/.git` had lost its
+  `refs/`, so git searched upwards): it changed `origin` to the IAEA URL and enabled
+  sparse-checkout settings; fetch/checkout never ran. Restored (remote, config.worktree removed,
+  `ls-remote` matches). Fix: `GIT_CEILING_DIRECTORIES` confines every git call to the checkout,
+  a damaged checkout is re-initialised in place; regression tests
+  `tests/unit/sources/test_download_git.py`; re-run leaves `.git/config` unchanged;
+- item 6 logging audit: `nnxs all` and `nnxs train` at INFO read stage by stage
+  (`docs/walkthrough.md`); DEBUG file has no per-point output (~1,560 lines for `nnxs all`);
+  the handled git probe now logs at DEBUG; finding: unit tests wrote into `logs/nn_nuclear_xs.log`
+  — fixed (`tests/conftest.py` logs to a temporary directory; project log unchanged by a test run);
+- item 3 partial: a fresh re-run of fold 0 (seed 1) reproduces the original predictions
+  bit-for-bit (3,632 points, max |Δ ln| = 0); `nnxs all` rebuild byte-identical; full fresh
+  clone still open;
+- item 9 prep: `reports/review/checksums.json`, `reports/review/kfold_seed1_reference.csv`,
+  TALYS asset `ci-out/review/talys-results.zip` (7 MB); brief task C uses a full seed-1 k-fold
+  (a single shard cannot be merged);
+- item 2 mutation spot check (mutmut 3.8.1, `[tool.mutmut]` in pyproject; physics/, splits,
+  metrics; local, ~15 min, no CI needed): first run 746/918 killed (81 %); survivors inspected —
+  ~20 change only log messages, most others are equivalent (dtype flags, `strict=`, message
+  text); the real gaps (bootstrap percentile and median branch, significance and positivity
+  boundaries of `point_residuals`, the Wilcoxon minimum, the spherical β₂ boundary, the level
+  floor) got tests (`tests/unit/models/test_mutation_gaps.py`); second run 758/916 (83 %).
+  Danos–Okamoto coefficients and `SPHERICAL_BETA2_MAX` moved to `physics/constants.py` (the
+  deferred Phase 6 move);
+- open: item 3 (fresh clone, after the commit), 9 (review).
 
 **Estimates (Phase 6):**
 

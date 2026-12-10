@@ -39,6 +39,7 @@ dev = [
     "hypothesis>=6.100",
     "ipdb>=0.13.13",
     "laplace-torch>=0.5",
+    "mutmut>=3.3",
     "pytest>=9.1.1",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.1",
@@ -155,3 +156,16 @@ possibly-missing-import = "error"
 missing-type-argument = "error"
 blanket-ignore-comment = "error"
 missing-override-decorator = "ignore"
+
+[tool.mutmut]
+# Phase 6 mutation spot check (plan item 2): the physics functions, the splits and the metrics.
+# Run: uv run mutmut run (locally, CPU-heavy) or the `mutation` GitHub Actions workflow.
+paths_to_mutate = [
+    "src/nn_nuclear_xs/physics/",
+    "src/nn_nuclear_xs/models/splits.py",
+    "src/nn_nuclear_xs/evaluation/metrics.py",
+]
+tests_dir = ["tests/unit/"]
+# the rest of the package and the files the unit tests read (configs parse checks)
+also_copy = ["src/nn_nuclear_xs/", "configs/", "data/vendored/", "data/sources.lock.json"]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "--no-cov", "-q", "-x"]

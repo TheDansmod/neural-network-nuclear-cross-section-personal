@@ -15,6 +15,8 @@
 
 """Selection rules, physical-consistency checks and source normalisation."""
 
+from dataclasses import replace
+
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
@@ -277,3 +279,19 @@ def test_group_normalisation_to_lcs_reference() -> None:
     np.testing.assert_allclose(pts.loc["V1-001-0", "sigma_norm_mb"], curve)
     assert pts.loc["L-001-0", "norm_status"].unique().tolist() == ["reference"]
     assert pts.loc["W-001-0", "norm_status"].unique().tolist() == ["unnormalised"]
+
+
+def test_n_plus_np_sum_follows_its_setting() -> None:
+    """(G,N)+(G,N+P) is kept by default and dropped when accept_n_plus_np_sum is False."""
+    data = make("A-090-0", [10.0, 12.0], [40.0, 120.0], quantity="gn+gnp")
+    assert reasons(build(data), "A-090-0") == ["", ""]
+    config = DataConfig()
+    config = replace(config, selection=replace(config.selection, accept_n_plus_np_sum=False))
+    out = build_gamma_n_dataset(data, THRESHOLDS, config).all_points
+    assert reasons(out, "A-090-0") == [DropReason.N_PLUS_NP_DISABLED] * 2
+
+
+def test_non_absolute_units_reason_names_the_unit() -> None:
+    """Data in relative units are dropped with the unit in the reason."""
+    data = make("A-091-0", [10.0], [40.0]).assign(data_unit="ARB-UNITS")
+    assert reasons(build(data), "A-091-0") == [DropReason.UNITS.format("ARB-UNITS")]

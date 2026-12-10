@@ -23,6 +23,7 @@
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -118,12 +119,20 @@ class GitError(RuntimeError):
     """A git command failed."""
 
 
-def _git(*args: str, cwd: Path) -> str:
-    """Run git in ``cwd``.
+def _git(*args: str, cwd: Path, probe: bool = False) -> str:
+    """Run git in ``cwd``, confined to the repository at ``cwd`` itself.
 
     ``safe.directory`` is set for this one invocation only, because file systems that
     report a different owner (e.g. NTFS mounts) make git refuse to work in a new
     repository. The user's git configuration is not modified.
+
+    ``GIT_CEILING_DIRECTORIES`` stops git's upward search at ``cwd``: if ``cwd/.git`` is
+    missing or damaged (e.g. its empty ``refs/`` directory was pruned), git must fail
+    instead of finding the *project's* repository above ``data/raw/`` and changing its
+    remote or sparse-checkout settings (this happened once, 2026-12-10).
+
+    ``probe=True``: a failure is expected and handled by the caller, so it is logged at
+    DEBUG instead of ERROR (the exception is raised either way).
     """
     git = shutil.which("git")
     if git is None:
@@ -131,10 +140,13 @@ def _git(*args: str, cwd: Path) -> str:
         raise RuntimeError(msg)
     cmd = [git, "-c", f"safe.directory={cwd.resolve()}", *args]
     log.debug("Running git {} in {}", " ".join(args), cwd)
-    result = subprocess.run(cmd, cwd=cwd, check=False, capture_output=True, text=True)  # noqa: S603
+    env = os.environ | {"GIT_CEILING_DIRECTORIES": str(cwd.resolve().parent)}
+    result = subprocess.run(  # noqa: S603 - fixed git executable, arguments built here
+        cmd, cwd=cwd, env=env, check=False, capture_output=True, text=True
+    )
     if result.returncode != 0:
         msg = f"git {' '.join(args)} failed in {cwd}: {result.stderr.strip()}"
-        log.error(msg)
+        log.log("DEBUG" if probe else "ERROR", msg)
         raise GitError(msg)
     log.trace("git output: {}", result.stdout.strip())
     return result.stdout.strip()
@@ -151,9 +163,13 @@ def sparse_git_checkout(repo_url: str, commit: str, patterns: list[str], dest: P
     dest.mkdir(parents=True, exist_ok=True)
     if (dest / ".git").is_dir():
         try:
-            head = _git("rev-parse", "HEAD", cwd=dest)
+            head = _git("rev-parse", "HEAD", cwd=dest, probe=True)
         except GitError:
-            head = ""  # initialised by an interrupted earlier run
+            # an interrupted earlier run, or a damaged .git (e.g. refs/ pruned): re-initialise
+            # in place (keeps the objects already fetched) and fetch again
+            log.warning("{} is not a valid git checkout; re-initialising it", dest)
+            _git("init", "-q", cwd=dest)
+            head = ""
         if head == commit:
             log.debug("{} already at {}", dest, commit[:12])
             return dest

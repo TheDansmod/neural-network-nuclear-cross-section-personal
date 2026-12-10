@@ -81,14 +81,13 @@ class Candidate:
 
     name: str
     label: str
-    base_run: str  # run name of the base's own predictions (for the correction-size table)
 
 
 CANDIDATES = (
-    Candidate("residual_talys_global", "TALYS global", "talys_global"),
-    Candidate("residual_analytic", "analytic (SMLO-sys x P_n)", "analytic_global"),
-    Candidate("residual_gbt", "GBT, cross-fitted", "gbt_core"),
-    Candidate("residual_ensemble", "Phase 4 ensemble, OOB-stacked", "bbnn_ensemble"),
+    Candidate("residual_talys_global", "TALYS global"),
+    Candidate("residual_analytic", "analytic (SMLO-sys x P_n)"),
+    Candidate("residual_gbt", "GBT, cross-fitted"),
+    Candidate("residual_ensemble", "Phase 4 ensemble, OOB-stacked"),
 )
 PHASE5_MODELS = (
     *(c.name for c in CANDIDATES),
@@ -106,7 +105,6 @@ PENALTY_LADDER = (
     "residual_talys_global_lam01",
     "residual_talys_global_nopen",
 )
-COMPARATORS = ("bbnn_ensemble", "gbt_core", "bbnn_core", "analytic_global", TALYS_REFERENCE)
 LD_VARIANTS = (
     "global",
     "global_ld2",
@@ -669,11 +667,12 @@ def noise_floor_section(
         "| facilities | window | nuclei | ln-RMS | offset |",
         "|---|---|---|---|---|",
     ]
-    for r in fac[fac["nuclei"] >= 3].itertuples():  # noqa: PLR2004 - at least 3 nuclei
-        lines.append(
-            f"| {r['facilities']} | {r['window']} | {r['nuclei']} | {_fmt(r['ln_rms'])} | "
-            f"{_signed(r['mean_ln'])} |"
-        )
+    shown = fac[fac["nuclei"] >= 3]  # noqa: PLR2004 - at least 3 nuclei per combination
+    lines += [
+        f"| {r['facilities']} | {r['window']} | {r['nuclei']} | {_fmt(r['ln_rms'])} | "
+        f"{_signed(r['mean_ln'])} |"
+        for r in shown.to_dict("records")
+    ]
     tables: dict[str, pd.DataFrame] = {}
     lcs: dict[str, pd.DataFrame] = {}
     for name in FLOOR_MODELS:

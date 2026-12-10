@@ -108,16 +108,16 @@ Seeds 1, 2, 3, 4, 5; OOB rows common to all candidates. Rule: the lowest mean OO
 
 | model | seeds | window | nuclei | median ln-RMS (model / ref) | Δ mean [95 % CI] | Δ median | p | verdict |
 |---|---|---|---|---|---|---|---|---|
-| `residual_talys_global` | 1 | W1_threshold | 104 | 0.288 / 0.296 | -0.020 [-0.040, -0.003] | -0.012 | 0.0244 | **better** |
-| `residual_talys_global` | 1 | W2_flank | 61 | 0.180 / 0.142 | +0.016 [+0.008, +0.024] | +0.011 | 0.0006 | worse |
-| `residual_talys_global` | 1 | W3_peak | 100 | 0.145 / 0.174 | -0.014 [-0.023, -0.005] | -0.012 | 0.0035 | **better** |
-| `residual_talys_global` | 1 | W4_above_s2n | 66 | 0.482 / 0.901 | -0.347 [-0.412, -0.281] | -0.368 | 0.0000 | **better** |
-| `residual_talys_global` | 1 | all | 104 | 0.304 / 0.381 | -0.119 [-0.151, -0.090] | -0.073 | 0.0000 | **better** |
-| `parametric_smlo` | 1 | W1_threshold | 104 | 0.273 / 0.296 | -0.006 [-0.021, +0.009] | -0.000 | 0.5250 | n.s. |
-| `parametric_smlo` | 1 | W2_flank | 61 | 0.192 / 0.142 | +0.039 [+0.019, +0.060] | +0.031 | 0.0013 | worse |
-| `parametric_smlo` | 1 | W3_peak | 100 | 0.162 / 0.174 | +0.002 [-0.010, +0.016] | -0.002 | 0.5941 | n.s. |
-| `parametric_smlo` | 1 | W4_above_s2n | 66 | 0.622 / 0.901 | -0.209 [-0.263, -0.153] | -0.264 | 0.0000 | **better** |
-| `parametric_smlo` | 1 | all | 104 | 0.354 / 0.381 | -0.072 [-0.096, -0.049] | -0.028 | 0.0000 | **better** |
+| `residual_talys_global` | 5 | W1_threshold | 104 | 0.290 / 0.296 | -0.019 [-0.038, -0.001] | -0.010 | 0.0389 | **better** |
+| `residual_talys_global` | 5 | W2_flank | 61 | 0.181 / 0.142 | +0.016 [+0.009, +0.024] | +0.011 | 0.0001 | worse |
+| `residual_talys_global` | 5 | W3_peak | 100 | 0.145 / 0.174 | -0.013 [-0.022, -0.004] | -0.013 | 0.0023 | **better** |
+| `residual_talys_global` | 5 | W4_above_s2n | 66 | 0.487 / 0.901 | -0.346 [-0.411, -0.280] | -0.367 | 0.0000 | **better** |
+| `residual_talys_global` | 5 | all | 104 | 0.307 / 0.381 | -0.117 [-0.149, -0.088] | -0.074 | 0.0000 | **better** |
+| `parametric_smlo` | 5 | W1_threshold | 104 | 0.276 / 0.296 | -0.004 [-0.020, +0.011] | +0.003 | 0.6948 | n.s. |
+| `parametric_smlo` | 5 | W2_flank | 61 | 0.188 / 0.142 | +0.038 [+0.018, +0.060] | +0.022 | 0.0028 | worse |
+| `parametric_smlo` | 5 | W3_peak | 100 | 0.159 / 0.174 | +0.002 [-0.011, +0.015] | -0.002 | 0.8662 | n.s. |
+| `parametric_smlo` | 5 | W4_above_s2n | 66 | 0.627 / 0.901 | -0.205 [-0.259, -0.148] | -0.267 | 0.0000 | **better** |
+| `parametric_smlo` | 5 | all | 104 | 0.353 / 0.381 | -0.070 [-0.094, -0.047] | -0.024 | 0.0000 | **better** |
 
 **Gate (plan 5): the residual model must beat TALYS `global` in W1 or W3 (interval below 0).**
 
@@ -176,16 +176,16 @@ Seeds 1, 2, 3, 4, 5; OOB rows common to all candidates. Rule: the lowest mean OO
 
 | model | seeds | window | nuclei | median ln-RMS (model / ref) | Δ mean [95 % CI] | Δ median | p | verdict |
 |---|---|---|---|---|---|---|---|---|
-| `residual_talys_global` | 1 | W1_threshold | 104 | 0.288 / 0.303 | +0.010 [-0.032, +0.052] | +0.004 | 0.9897 | n.s. |
-| `residual_talys_global` | 1 | W2_flank | 61 | 0.180 / 0.150 | +0.000 [-0.018, +0.018] | +0.006 | 0.4572 | n.s. |
-| `residual_talys_global` | 1 | W3_peak | 100 | 0.145 / 0.163 | -0.012 [-0.022, -0.002] | -0.002 | 0.0577 | **better** |
-| `residual_talys_global` | 1 | W4_above_s2n | 66 | 0.482 / 0.495 | -0.004 [-0.045, +0.038] | -0.040 | 0.5982 | n.s. |
-| `residual_talys_global` | 1 | all | 104 | 0.304 / 0.316 | +0.000 [-0.028, +0.028] | -0.014 | 0.5041 | n.s. |
-| `parametric_smlo` | 1 | W1_threshold | 104 | 0.273 / 0.303 | +0.025 [-0.023, +0.075] | -0.001 | 0.6405 | n.s. |
-| `parametric_smlo` | 1 | W2_flank | 61 | 0.192 / 0.150 | +0.023 [+0.003, +0.045] | +0.008 | 0.0462 | worse |
-| `parametric_smlo` | 1 | W3_peak | 100 | 0.162 / 0.163 | +0.005 [-0.007, +0.017] | +0.007 | 0.3862 | n.s. |
-| `parametric_smlo` | 1 | W4_above_s2n | 66 | 0.622 / 0.495 | +0.134 [+0.086, +0.182] | +0.136 | 0.0000 | worse |
-| `parametric_smlo` | 1 | all | 104 | 0.354 / 0.316 | +0.047 [+0.015, +0.079] | +0.029 | 0.0002 | worse |
+| `residual_talys_global` | 5 | W1_threshold | 104 | 0.290 / 0.308 | +0.012 [-0.030, +0.054] | +0.001 | 0.9328 | n.s. |
+| `residual_talys_global` | 5 | W2_flank | 61 | 0.181 / 0.160 | -0.002 [-0.020, +0.015] | +0.003 | 0.5975 | n.s. |
+| `residual_talys_global` | 5 | W3_peak | 100 | 0.145 / 0.166 | -0.013 [-0.022, -0.004] | -0.008 | 0.0136 | **better** |
+| `residual_talys_global` | 5 | W4_above_s2n | 66 | 0.487 / 0.482 | +0.007 [-0.033, +0.048] | -0.029 | 0.9771 | n.s. |
+| `residual_talys_global` | 5 | all | 104 | 0.307 / 0.310 | +0.004 [-0.024, +0.031] | -0.013 | 0.6359 | n.s. |
+| `parametric_smlo` | 5 | W1_threshold | 104 | 0.276 / 0.308 | +0.026 [-0.022, +0.077] | -0.000 | 0.5770 | n.s. |
+| `parametric_smlo` | 5 | W2_flank | 61 | 0.188 / 0.160 | +0.020 [+0.002, +0.041] | +0.002 | 0.1923 | worse |
+| `parametric_smlo` | 5 | W3_peak | 100 | 0.159 / 0.166 | +0.002 [-0.008, +0.014] | +0.001 | 0.8933 | n.s. |
+| `parametric_smlo` | 5 | W4_above_s2n | 66 | 0.627 / 0.482 | +0.148 [+0.102, +0.194] | +0.155 | 0.0000 | worse |
+| `parametric_smlo` | 5 | all | 104 | 0.353 / 0.310 | +0.052 [+0.020, +0.083] | +0.036 | 0.0000 | worse |
 
 ### Reference `gbt_core`, nucleus_kfold
 
@@ -236,16 +236,16 @@ Seeds 1, 2, 3, 4, 5; OOB rows common to all candidates. Rule: the lowest mean OO
 
 | model | seeds | window | nuclei | median ln-RMS (model / ref) | Δ mean [95 % CI] | Δ median | p | verdict |
 |---|---|---|---|---|---|---|---|---|
-| `residual_talys_global` | 1 | W1_threshold | 104 | 0.288 / 0.292 | +0.007 [-0.036, +0.049] | -0.007 | 0.6107 | n.s. |
-| `residual_talys_global` | 1 | W2_flank | 61 | 0.180 / 0.179 | -0.007 [-0.022, +0.008] | +0.000 | 0.5487 | n.s. |
-| `residual_talys_global` | 1 | W3_peak | 100 | 0.145 / 0.170 | -0.020 [-0.029, -0.011] | -0.015 | 0.0000 | **better** |
-| `residual_talys_global` | 1 | W4_above_s2n | 66 | 0.482 / 0.567 | -0.102 [-0.149, -0.055] | -0.078 | 0.0002 | **better** |
-| `residual_talys_global` | 1 | all | 104 | 0.304 / 0.356 | -0.028 [-0.057, -0.000] | -0.033 | 0.0065 | **better** |
-| `parametric_smlo` | 1 | W1_threshold | 104 | 0.273 / 0.292 | +0.021 [-0.028, +0.074] | +0.006 | 0.8508 | n.s. |
-| `parametric_smlo` | 1 | W2_flank | 61 | 0.192 / 0.179 | +0.016 [-0.005, +0.037] | +0.007 | 0.2734 | n.s. |
-| `parametric_smlo` | 1 | W3_peak | 100 | 0.162 / 0.170 | -0.003 [-0.015, +0.009] | -0.004 | 0.3340 | n.s. |
-| `parametric_smlo` | 1 | W4_above_s2n | 66 | 0.622 / 0.567 | +0.037 [-0.011, +0.084] | +0.046 | 0.1183 | n.s. |
-| `parametric_smlo` | 1 | all | 104 | 0.354 / 0.356 | +0.019 [-0.011, +0.049] | +0.020 | 0.2773 | n.s. |
+| `residual_talys_global` | 5 | W1_threshold | 104 | 0.290 / 0.292 | +0.008 [-0.034, +0.050] | -0.013 | 0.7092 | n.s. |
+| `residual_talys_global` | 5 | W2_flank | 61 | 0.181 / 0.179 | -0.007 [-0.022, +0.008] | +0.005 | 0.6535 | n.s. |
+| `residual_talys_global` | 5 | W3_peak | 100 | 0.145 / 0.170 | -0.019 [-0.028, -0.010] | -0.014 | 0.0000 | **better** |
+| `residual_talys_global` | 5 | W4_above_s2n | 66 | 0.487 / 0.567 | -0.101 [-0.149, -0.054] | -0.076 | 0.0003 | **better** |
+| `residual_talys_global` | 5 | all | 104 | 0.307 / 0.356 | -0.027 [-0.055, +0.001] | -0.034 | 0.0094 | n.s. |
+| `parametric_smlo` | 5 | W1_threshold | 104 | 0.276 / 0.292 | +0.022 [-0.027, +0.076] | +0.010 | 0.7630 | n.s. |
+| `parametric_smlo` | 5 | W2_flank | 61 | 0.188 / 0.179 | +0.015 [-0.006, +0.037] | +0.007 | 0.1498 | n.s. |
+| `parametric_smlo` | 5 | W3_peak | 100 | 0.159 / 0.170 | -0.003 [-0.015, +0.008] | -0.001 | 0.4660 | n.s. |
+| `parametric_smlo` | 5 | W4_above_s2n | 66 | 0.627 / 0.567 | +0.041 [-0.006, +0.089] | +0.057 | 0.0875 | n.s. |
+| `parametric_smlo` | 5 | all | 104 | 0.353 / 0.356 | +0.021 [-0.008, +0.052] | +0.017 | 0.1612 | n.s. |
 
 ## 4. Calibration on held-out nuclei (nucleus level)
 
@@ -255,16 +255,16 @@ Recalibration fitted per outer fold on that fold's out-of-bag predictions (Phase
 |---|---|---|---|---|---|---|
 | `residual_talys_global` | nucleus_kfold | 5 | 4.50 | 0.756 / 0.952 | 0.769 / 0.957 | 0.688 / 0.953 |
 | `residual_talys_global` | element_out | 5 | 4.76 | 0.733 / 0.946 | 0.752 / 0.952 | 0.684 / 0.947 |
-| `residual_talys_global` | experiment_out | 1 | 4.56 | 0.756 / 0.955 | 0.781 / 0.961 | 0.702 / 0.960 |
+| `residual_talys_global` | experiment_out | 5 | 4.57 | 0.752 / 0.955 | 0.769 / 0.960 | 0.695 / 0.958 |
 | `residual_analytic` | nucleus_kfold | 5 | 4.53 | 0.763 / 0.953 | 0.773 / 0.957 | 0.689 / 0.953 |
 | `residual_gbt` | nucleus_kfold | 5 | 4.53 | 0.768 / 0.950 | 0.785 / 0.955 | 0.712 / 0.954 |
 | `residual_ensemble` | nucleus_kfold | 5 | 4.52 | 0.747 / 0.951 | 0.771 / 0.958 | 0.702 / 0.956 |
 | `parametric_smlo` | nucleus_kfold | 5 | 4.69 | 0.741 / 0.929 | 0.820 / 0.956 | 0.689 / 0.949 |
 | `parametric_smlo` | element_out | 5 | 4.88 | 0.711 / 0.930 | 0.790 / 0.954 | 0.640 / 0.958 |
-| `parametric_smlo` | experiment_out | 1 | 4.79 | 0.722 / 0.925 | 0.797 / 0.952 | 0.677 / 0.940 |
+| `parametric_smlo` | experiment_out | 5 | 4.82 | 0.718 / 0.922 | 0.793 / 0.950 | 0.678 / 0.940 |
 | `bbnn_ensemble` | nucleus_kfold | 5 | 4.49 | 0.765 / 0.966 | 0.739 / 0.958 | 0.684 / 0.954 |
 | `bbnn_ensemble` | element_out | 5 | 4.73 | 0.685 / 0.958 | 0.656 / 0.944 | 0.601 / 0.935 |
-| `bbnn_ensemble` | experiment_out | 1 | 4.59 | 0.743 / 0.957 | 0.720 / 0.948 | 0.662 / 0.945 |
+| `bbnn_ensemble` | experiment_out | 5 | 4.58 | 0.735 / 0.957 | 0.710 / 0.948 | 0.658 / 0.944 |
 
 ## 5. Size of the correction g = ln(μ / base) (nucleus k-fold, held-out)
 
@@ -325,4 +325,93 @@ Reference-quality lanthanide points (LCS, ARAD, tagged; normalised), 26 nuclei c
 ✓ significantly better than `global`, ✗ significantly worse.
 
 Spread between LD models (max - min of the mean ln-RMS) per window: W1_threshold 0.027, W2_flank 0.005, W3_peak 0.006, W4_above_s2n 0.272, all 0.130
+
+## 8. The data's noise floor and the room left (plan 5C, C1)
+
+`evaluation/noise_floor.py`. *Pair floor*: for every pair of data sets of one nucleus, ln-RMS of one against the other on the common energy range (normalised values, scored points only); median over pairs per nucleus, then over nuclei; ÷√2 = one set's error if both have independent errors of equal size. *Oracle*: each data set predicted from the nucleus's other sets (it has seen the nucleus's own data, so it is optimistic as a model but carries the other sets' noise).
+
+| window | pair nuclei | data vs data [95 % CI] | one-set floor | oracle n | oracle |
+|---|---|---|---|---|---|
+| W1_threshold | 60 | 0.275 [0.237, 0.315] | 0.194 | 61 | 0.270 |
+| W2_flank | 30 | 0.152 [0.111, 0.206] | 0.108 | 34 | 0.172 |
+| W3_peak | 50 | 0.159 [0.135, 0.203] | 0.112 | 55 | 0.137 |
+| W4_above_s2n | 24 | 0.630 [0.417, 0.816] | 0.446 | 24 | 0.702 |
+
+Pair floor by facility combination (median over nuclei; signed offset = ln(second / first) of the pair name, after normalisation):
+
+| facilities | window | nuclei | ln-RMS | offset |
+|---|---|---|---|---|
+| LCS-LCS | W1_threshold | 13 | 0.117 | -0.006 |
+| LCS-LCS | W3_peak | 4 | 0.075 | +0.060 |
+| LCS-Livermore | W1_threshold | 17 | 0.225 | -0.046 |
+| LCS-Livermore | W2_flank | 9 | 0.163 | -0.074 |
+| LCS-Livermore | W3_peak | 8 | 0.183 | -0.175 |
+| LCS-Saclay | W1_threshold | 27 | 0.260 | +0.107 |
+| LCS-Saclay | W2_flank | 8 | 0.135 | +0.006 |
+| LCS-Saclay | W3_peak | 16 | 0.137 | -0.052 |
+| LCS-bremsstrahlung | W1_threshold | 35 | 0.268 | +0.084 |
+| LCS-bremsstrahlung | W2_flank | 10 | 0.192 | +0.017 |
+| LCS-bremsstrahlung | W3_peak | 23 | 0.173 | -0.018 |
+| LCS-other | W1_threshold | 5 | 0.166 | +0.070 |
+| LCS-other | W2_flank | 3 | 0.193 | -0.013 |
+| LCS-other | W3_peak | 4 | 0.079 | -0.018 |
+| Livermore-Livermore | W1_threshold | 4 | 0.079 | -0.040 |
+| Livermore-Livermore | W3_peak | 3 | 0.016 | -0.005 |
+| Livermore-Saclay | W1_threshold | 14 | 0.283 | +0.121 |
+| Livermore-Saclay | W2_flank | 8 | 0.137 | +0.011 |
+| Livermore-Saclay | W3_peak | 16 | 0.093 | -0.009 |
+| Livermore-Saclay | W4_above_s2n | 14 | 0.742 | +0.500 |
+| Livermore-bremsstrahlung | W1_threshold | 23 | 0.281 | +0.099 |
+| Livermore-bremsstrahlung | W2_flank | 16 | 0.220 | +0.019 |
+| Livermore-bremsstrahlung | W3_peak | 24 | 0.145 | +0.041 |
+| Livermore-bremsstrahlung | W4_above_s2n | 5 | 0.816 | +0.579 |
+| Livermore-other | W1_threshold | 5 | 0.267 | +0.079 |
+| Livermore-other | W2_flank | 3 | 0.173 | +0.128 |
+| Livermore-other | W3_peak | 6 | 0.110 | +0.017 |
+| Livermore-other | W4_above_s2n | 4 | 0.470 | +0.388 |
+| Saclay-Saclay | W1_threshold | 5 | 0.126 | -0.093 |
+| Saclay-Saclay | W3_peak | 5 | 0.213 | -0.146 |
+| Saclay-bremsstrahlung | W1_threshold | 28 | 0.303 | +0.069 |
+| Saclay-bremsstrahlung | W2_flank | 16 | 0.158 | -0.102 |
+| Saclay-bremsstrahlung | W3_peak | 28 | 0.155 | +0.037 |
+| Saclay-bremsstrahlung | W4_above_s2n | 7 | 0.825 | +0.365 |
+| Saclay-other | W1_threshold | 4 | 0.345 | +0.065 |
+| Saclay-other | W3_peak | 5 | 0.137 | +0.046 |
+| bremsstrahlung-bremsstrahlung | W1_threshold | 25 | 0.358 | +0.038 |
+| bremsstrahlung-bremsstrahlung | W2_flank | 14 | 0.173 | -0.064 |
+| bremsstrahlung-bremsstrahlung | W3_peak | 25 | 0.180 | -0.004 |
+| bremsstrahlung-other | W1_threshold | 6 | 0.255 | -0.012 |
+| bremsstrahlung-other | W2_flank | 5 | 0.108 | -0.062 |
+| bremsstrahlung-other | W3_peak | 7 | 0.115 | -0.043 |
+| bremsstrahlung-other | W4_above_s2n | 3 | 0.329 | +0.246 |
+
+Models against the oracle on the same nuclei (nucleus k-fold; Δ = model - oracle):
+
+| model | window | nuclei | Δ mean [95 % CI] |
+|---|---|---|---|
+| `talys_global` | W1_threshold | 61 | +0.109 [+0.038, +0.190] |
+| `talys_global` | W2_flank | 34 | +0.010 [-0.017, +0.036] |
+| `talys_global` | W3_peak | 55 | -0.023 [-0.054, +0.008] |
+| `talys_global` | W4_above_s2n | 24 | +0.330 [+0.163, +0.488] |
+| `residual_talys_global` | W1_threshold | 61 | +0.079 [+0.021, +0.144] |
+| `residual_talys_global` | W2_flank | 34 | +0.017 [-0.014, +0.046] |
+| `residual_talys_global` | W3_peak | 55 | -0.028 [-0.057, -0.001] |
+| `residual_talys_global` | W4_above_s2n | 24 | -0.105 [-0.249, +0.036] |
+| `bbnn_ensemble` | W1_threshold | 61 | +0.022 [-0.015, +0.060] |
+| `bbnn_ensemble` | W2_flank | 34 | +0.013 [-0.019, +0.046] |
+| `bbnn_ensemble` | W3_peak | 55 | -0.017 [-0.050, +0.013] |
+| `bbnn_ensemble` | W4_above_s2n | 24 | -0.148 [-0.283, -0.018] |
+
+Scored on laser-Compton (LCS) points only (modern, sorting-free data; Δ = model - TALYS `global`, nucleus k-fold):
+
+| model | window | nuclei | median (model / TALYS) | Δ mean [95 % CI] |
+|---|---|---|---|---|
+| `residual_talys_global` | W1_threshold | 58 | 0.231 / 0.203 | -0.026 [-0.079, +0.008] |
+| `residual_talys_global` | W2_flank | 34 | 0.121 / 0.115 | -0.003 [-0.011, +0.006] |
+| `residual_talys_global` | W3_peak | 39 | 0.149 / 0.183 | -0.019 [-0.033, -0.004] |
+| `residual_talys_global` | W4_above_s2n | 2 | 0.346 / 0.451 | -0.105 [-0.239, +0.028] |
+| `bbnn_ensemble` | W1_threshold | 58 | 0.273 / 0.203 | +0.102 [+0.042, +0.172] |
+| `bbnn_ensemble` | W2_flank | 34 | 0.143 / 0.115 | +0.033 [+0.008, +0.061] |
+| `bbnn_ensemble` | W3_peak | 39 | 0.170 / 0.183 | +0.010 [-0.013, +0.033] |
+| `bbnn_ensemble` | W4_above_s2n | 2 | 0.361 / 0.451 | -0.090 [-0.339, +0.160] |
 
