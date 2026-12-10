@@ -212,13 +212,13 @@ class PhysicsBase:
     def __init__(self, kind: str, variant: str, talys_xs_path: Path | None = None) -> None:
         """``kind`` is ``talys`` or ``analytic``; leaky TALYS variants are refused."""
         from nn_nuclear_xs.models.talys_baseline import (  # noqa: PLC0415
-            LEAKY_VARIANTS,
             AnalyticBaseline,
             TalysBaseline,
+            is_leaky,
             load_talys_xs,
         )
 
-        if variant in LEAKY_VARIANTS:
+        if is_leaky(variant):
             msg = f"base {kind}:{variant} is leaky (psfglobal n; plan A.2-5): not allowed"
             raise ValueError(msg)
         talys_xs = load_talys_xs(path=talys_xs_path)

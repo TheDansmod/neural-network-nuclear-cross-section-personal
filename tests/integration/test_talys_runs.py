@@ -213,7 +213,10 @@ def runs() -> pd.DataFrame:
 @pytest.fixture(scope="module")
 def targets() -> pd.DataFrame:
     """Targets with thresholds and SMLO-systematics GDR parameters."""
-    return pd.read_parquet(ROOT / cfg.data.paths.processed / "targets.parquet")
+    path = ROOT / cfg.data.paths.processed / "targets.parquet"
+    if not path.is_file():
+        pytest.skip("built data absent: run `uv run nnxs all` first")
+    return pd.read_parquet(path)
 
 
 @pytest.mark.data

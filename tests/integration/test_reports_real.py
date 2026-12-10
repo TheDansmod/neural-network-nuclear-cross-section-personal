@@ -24,7 +24,8 @@ from pathlib import Path
 
 import pytest
 
-from nn_nuclear_xs.evaluation.phase5_report import write_phase5_report
+from nn_nuclear_xs.evaluation.phase5_report import CANDIDATES, PENALTY_LADDER, write_phase5_report
+from nn_nuclear_xs.evaluation.report import RunIndex
 from nn_nuclear_xs.evaluation.uq_report import write_uq_report
 
 pytestmark = [pytest.mark.data, pytest.mark.slow]
@@ -42,11 +43,20 @@ def _section(text: str, start: str, stop: str) -> list[str]:
     return [line for line in lines[i:j] if line.startswith(("| `", "**"))]
 
 
+def _complete(*names: str, seeds: int = 5) -> bool:
+    """The authors' nucleus k-fold runs of these models, all seeds, are present."""
+    if not RUNS.is_dir():
+        return False
+    index = RunIndex.scan(RUNS)
+    return all(len(index.get(n, "nucleus_kfold")) >= seeds for n in names)
+
+
 @pytest.fixture(scope="module")
 def phase5(tmp_path_factory: pytest.TempPathFactory) -> str:
     """The Phase 5 report regenerated into a temporary directory."""
-    if not (RUNS.is_dir() and (REPORTS / "model_comparison.md").is_file()):
-        pytest.skip("runs/ or the committed report absent")
+    needed = (*PENALTY_LADDER, *(c.name for c in CANDIDATES), "talys_global")
+    if not ((REPORTS / "model_comparison.md").is_file() and _complete(*needed)):
+        pytest.skip("the authors' runs/ are absent (not part of the repository)")
     out = tmp_path_factory.mktemp("p5") / "model_comparison.md"
     return write_phase5_report(RUNS, out).read_text()
 
@@ -73,8 +83,8 @@ def test_phase5_noise_floor_section_present(phase5: str) -> None:
 
 def test_uq_report_kfold_rows_regenerate(tmp_path: Path) -> None:
     """The Phase 4 ensemble's nucleus k-fold calibration rows match the committed report."""
-    if not (REPORTS / "uq_calibration.md").is_file():
-        pytest.skip("committed report absent")
+    if not ((REPORTS / "uq_calibration.md").is_file() and _complete("bbnn_ensemble")):
+        pytest.skip("the authors' runs/ are absent (not part of the repository)")
     text = write_uq_report(RUNS, tmp_path / "uq_calibration.md").read_text()
     committed = (REPORTS / "uq_calibration.md").read_text()
 

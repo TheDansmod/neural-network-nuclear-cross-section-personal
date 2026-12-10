@@ -89,13 +89,21 @@ def _write(frame: pd.DataFrame, path: Path) -> None:
 
 
 def _git_revision() -> str:
-    """Commit hash of the working tree, recorded in the manifest ("unknown" without git)."""
+    """Commit hash of the working tree, recorded in the manifest ("unknown" without git).
+
+    The read-only ``rev-parse`` trusts the current directory for this call only
+    (``safe.directory``), so a checkout on a file system that reports another owner (NTFS
+    mounts: git's "dubious ownership") still records its revision (independent review, issue 9).
+    """
     git = shutil.which("git")
     if git is None:
         return "unknown"
     try:
         return subprocess.run(  # noqa: S603 - fixed arguments
-            [git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+            [git, "-c", f"safe.directory={Path.cwd().resolve()}", "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         log.warning("Could not determine the git revision; manifest records 'unknown'")

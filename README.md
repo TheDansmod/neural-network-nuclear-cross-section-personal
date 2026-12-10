@@ -17,14 +17,19 @@ Source: `reports/model_comparison.md` (`uv run nnxs phase5-report`).
 | TALYS-2.2 `global` (data-independent photon strength) | 0.282 | 0.138 | 0.187 | 0.887 | 0.396 |
 | Phase 4 deep ensemble (black box) | 0.298 | 0.146 | 0.159 | 0.467 | 0.304 |
 | **TALYS + learned correction (reported model)** | **0.269** | 0.165 | **0.149** | 0.476 | 0.309 |
-| One data set against another (the data's own disagreement) | 0.275 | 0.152 | 0.159 | 0.63 | — |
+| One data set's own error (data-set pairs ÷ √2; the floor any model faces) | ≈ 0.19 | ≈ 0.11 | ≈ 0.11 | ≈ 0.45 | — |
 
 - The reported model beats TALYS at threshold on held-out nuclei, elements and experiments
   (about 2 %), and at the peak on two of the three; it ties the black box in accuracy, keeps
   TALYS's threshold behaviour and gives intervals that stay calibrated on held-out elements.
-- The gain is small because on these data TALYS is already close to the measurements' own
-  disagreement. Against modern laser-Compton data only, the black box is worse than TALYS at
-  threshold and the reported model is not.
+- The room above TALYS is limited by the data: two data sets of the same nucleus differ by
+  0.275 (threshold) and 0.159 (peak), so one data set's own error is about 0.19 and 0.11. TALYS
+  is about 0.09 above that floor at threshold and 0.08 at the peak; the reported model takes
+  little of the first and half of the second. Against modern laser-Compton data only, the black
+  box is worse than TALYS at threshold and the reported model is not.
+- The choice of the model's prior strength and base, repeated inside every outer fold (nested),
+  gives the same gain over TALYS below S₂ₙ (threshold −0.022, peak −0.015) and a smaller one
+  above S₂ₙ (−0.25 instead of −0.34).
 - Above S₂ₙ TALYS puts too little strength into (γ,n); the deficit is also seen in
   sorting-free data, so it is a TALYS physics issue rather than a data artefact.
 - No TALYS level-density model is better than the default at threshold on reference-quality

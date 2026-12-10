@@ -236,9 +236,9 @@ class ParametricModel:
 
     def __init__(self, params: ParametricParams, columns: tuple[str, ...]) -> None:
         """Load the TALYS table for P_n; the ensemble is created here, fitted in :meth:`fit`."""
-        from nn_nuclear_xs.models.talys_baseline import LEAKY_VARIANTS, load_talys_xs  # noqa: PLC0415
+        from nn_nuclear_xs.models.talys_baseline import is_leaky, load_talys_xs  # noqa: PLC0415
 
-        if params.p_n_variant in LEAKY_VARIANTS:
+        if is_leaky(params.p_n_variant):
             msg = f"P_n must come from a data-independent TALYS variant, not {params.p_n_variant}"
             raise ValueError(msg)
         self.params = params

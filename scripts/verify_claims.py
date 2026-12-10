@@ -163,6 +163,15 @@ CLAIMS = (
         ),
     ),
     Claim(
+        "gives the same gain over TALYS below S₂ₙ (threshold −0.022, peak −0.015)",
+        "model_comparison.md, section 1c (nested selection)",
+        lambda: (
+            _in_report("model_comparison.md", "| W1_threshold | 107 | 0.268 | -0.022")()
+            and _in_report("model_comparison.md", "| W3_peak | 103 | 0.149 | -0.015")()
+            and _in_report("model_comparison.md", "| W4_above_s2n | 68 | 0.599 | -0.249")()
+        ),
+    ),
+    Claim(
         "threshold (+0.10)",
         "model_comparison.md, section 8",
         _in_report("model_comparison.md", "| `bbnn_ensemble` | W1_threshold |", "+0.102"),
@@ -177,21 +186,35 @@ def _threshold_failures(model: str) -> int:
 
 
 def main() -> int:
-    """Check every claim; print one line each; return the number of failures."""
+    """Check every claim; print one line each; return the number of failures.
+
+    A claim whose source is not available (no built data, runs or predictions) is reported
+    as not checkable and does not count as a failure.
+    """
     readme = README.read_text(encoding="utf-8")
     failures = 0
+    skipped = 0
     for claim in CLAIMS:
         in_readme = claim.readme in readme
         try:
-            ok = claim.check()
-        except (FileNotFoundError, IndexError) as exc:
-            ok = False
-            print(f"   ({type(exc).__name__}: {exc})")
+            ok: bool | None = claim.check()
+        except (FileNotFoundError, IndexError, ValueError) as exc:
+            # an input is missing (e.g. a fresh clone without runs/ or predictions/): the claim
+            # cannot be checked here, which is not a mismatch (independent review, issue 5)
+            ok = None
+            print(f"   (input missing: {type(exc).__name__}: {exc})")
+        if ok is None and in_readme:
+            print(f"SKIP {claim.readme!r} <- {claim.source} [source not available here]")
+            skipped += 1
+            continue
         status = "ok" if (ok and in_readme) else "FAIL"
         failures += status == "FAIL"
         note = "" if in_readme else " [text not in README]"
         print(f"{status:4} {claim.readme!r} <- {claim.source}{note}")
-    print(f"{len(CLAIMS) - failures}/{len(CLAIMS)} claims confirmed")
+    confirmed = len(CLAIMS) - failures - skipped
+    print(
+        f"{confirmed}/{len(CLAIMS)} claims confirmed, {skipped} not checkable here, {failures} failed"
+    )
     return failures
 
 

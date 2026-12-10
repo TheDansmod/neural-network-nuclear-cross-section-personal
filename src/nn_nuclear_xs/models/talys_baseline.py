@@ -45,12 +45,21 @@ from loguru import logger as log
 
 from nn_nuclear_xs.config.data import DataConfig
 from nn_nuclear_xs.models.data import TrainingTable
+from nn_nuclear_xs.sources.talys import VARIANTS, VARIANTS_BY_NAME
 
 IntArray = npt.NDArray[np.int64]
 FloatArray = npt.NDArray[np.float64]
 TALYS_XS_FILE = Path("talys") / "talys_xs.parquet"
-# variants that read the experimental GDR fits / tuned PSF tables (plan A.2-5)
-LEAKY_VARIANTS = frozenset({"default", "ld2", "ld3", "ld4", "ld5", "ld6", "ld7"})
+# variants that read the experimental GDR fits / tuned PSF tables (psfglobal n; plan A.2-5),
+# derived from the variant definitions so that a new psfglobal-n variant is refused too
+# (independent review, issue 3)
+LEAKY_VARIANTS = frozenset(v.name for v in VARIANTS if not v.psf_data_independent)
+
+
+def is_leaky(variant: str) -> bool:
+    """Return True for a psfglobal-n variant, and for any name not among the defined ones."""
+    known = VARIANTS_BY_NAME.get(variant)
+    return known is None or not known.psf_data_independent
 
 
 def interpolate_log_linear(
@@ -128,7 +137,7 @@ class TalysBaseline:
         """Remember the variant and the parsed TALYS table."""
         self.variant = variant
         self.talys_xs = talys_xs
-        if variant in LEAKY_VARIANTS:
+        if is_leaky(variant):
             log.warning(
                 "TALYS variant {!r} uses psfglobal n (tuned PSF / experimental GDR fits): "
                 "LEAKY for measured nuclei, comparison only (plan A.2-5)",
@@ -152,8 +161,7 @@ class TalysBaseline:
         """Record which variant this was."""
         directory.mkdir(parents=True, exist_ok=True)
         (directory / "model.json").write_text(
-            json.dumps({"talys_variant": self.variant, "leaky": self.variant in LEAKY_VARIANTS})
-            + "\n"
+            json.dumps({"talys_variant": self.variant, "leaky": is_leaky(self.variant)}) + "\n"
         )
 
 
@@ -180,7 +188,7 @@ class AnalyticBaseline:
 
     def __init__(self, talys_xs: pd.DataFrame, variant: str = "global") -> None:
         """``variant`` provides the branching above S_2n; it must not be leaky."""
-        if variant in LEAKY_VARIANTS:
+        if is_leaky(variant):
             msg = f"the analytic baseline must use a data-independent variant, not {variant!r}"
             raise ValueError(msg)
         self.talys_xs = talys_xs

@@ -240,7 +240,10 @@ def _git(*args: str) -> str | None:
     git = shutil.which("git")
     if git is None:
         return None
-    result = subprocess.run([git, *args], capture_output=True, text=True, check=False)  # noqa: S603
+    trust = f"safe.directory={Path.cwd().resolve()}"  # read-only; see pipeline._git_revision
+    result = subprocess.run(  # noqa: S603 - fixed executable, arguments built here
+        [git, "-c", trust, *args], capture_output=True, text=True, check=False
+    )
     return result.stdout.strip() if result.returncode == 0 else None
 
 

@@ -27,6 +27,26 @@ Seeds 1, 2, 3, 4, 5; OOB rows common to all candidates. Rule: the lowest mean OO
 
 **Chosen base: `residual_talys_global`.**
 
+## 1c. Nested selection (Steps A and B inside each outer fold)
+
+Seeds 1, 2, 3, 4, 5, 5 outer folds each: every fold applies the Step A and Step B rules to its own out-of-bag rows (its training nuclei only); its held-out nuclei are scored with that fold's choice.
+
+| chosen prior | scored model | folds |
+|---|---|---|
+| `residual_talys_global_nopen` | `residual_talys_global` | 11 |
+| `residual_talys_global_lam01` | `residual_talys_global_lam01` | 8 |
+| `residual_talys_global_lam1` | `residual_talys_global_lam1` | 6 |
+
+Nested model against TALYS `global` (nucleus k-fold, held-out nuclei):
+
+| window | nuclei | median ln-RMS | Δ mean [95 % CI] |
+|---|---|---|---|
+| W1_threshold | 107 | 0.268 | -0.022 [-0.042, -0.006] |
+| W2_flank | 64 | 0.158 | +0.006 [-0.001, +0.012] |
+| W3_peak | 103 | 0.149 | -0.015 [-0.024, -0.007] |
+| W4_above_s2n | 68 | 0.599 | -0.249 [-0.295, -0.203] |
+| all | 107 | 0.330 | -0.089 [-0.111, -0.068] |
+
 ## 2. The gate: Phase 5 models against TALYS `global` (held-out nuclei)
 
 ### nucleus_kfold

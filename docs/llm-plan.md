@@ -54,6 +54,7 @@ measured nuclei dominate.
 | **5C** | Close-out of the project: the planned tests not yet run, open loose ends, noise floor | 5 | **done 2026-12-10** (§5C.9; two CI ensemble runs open) |
 | **6** | Clean-up, tightening, final verification: completes the thesis work | 5C | open (Part I) |
 | **7** | Exploration: tests that decide the direction after the thesis | 5C (C2) | open (Part II) |
+| **8** | Potential: re-evaluate published ML results under this protocol | 5C, 6 | proposed, not decided |
 
 **Part I** (5C, 6) closes the project as started, leaving as few loose ends as possible.
 **Part II** (7) is exploratory: experiments and scoping only, to choose what comes next; no
@@ -1826,7 +1827,13 @@ commands named per item; report §"Close-out" in chapter 10.
   floor) got tests (`tests/unit/models/test_mutation_gaps.py`); second run 758/916 (83 %).
   Danos–Okamoto coefficients and `SPHERICAL_BETA2_MAX` moved to `physics/constants.py` (the
   deferred Phase 6 move);
-- open: item 3 (fresh clone, after the commit), 9 (review).
+- item 3 fresh clone (tag `phase6-review`, commit c2e10ff, cloned from GitHub into an empty
+  folder, 2026-12-10 15:59–16:04): `uv sync --locked`, ruff/ty clean, 348 unit tests pass,
+  `nnxs all` from the pinned sources in 3.5 min, and `bbnn_points`, `targets`, `gamma_n_points`
+  and (from the release asset) `talys_xs` parquet files byte-identical to
+  `reports/review/checksums.json`; the clone's `origin` untouched. Model reproduction: fold 0
+  of seed 1 bit-identical on this machine (above); across machines: reviewer task C;
+- open: item 9 (independent review, started 2026-12-10).
 
 **Estimates (Phase 6):**
 
@@ -1869,6 +1876,47 @@ ends with a decision note, not a new model line. Phase 5C.0 shows the room above
 
 **Rules carried over:** the same verification rules (§R), held-out nuclei and elements,
 selection on training data only, and a pre-declared reading for every test.
+
+---
+
+## Phase 8 (potential, not decided): re-evaluating published ML results under this protocol
+
+Proposed 2026-12-10 as an alternative or complement to Phase 7. The user has not decided
+whether to do it.
+
+**Question.** Do published machine-learning predictions of photonuclear data hold up on unseen
+nuclei and elements, against a physics code, within the data's own noise floor, with calibrated
+uncertainties? None of the works found so far uses that protocol (literature scan 2026-12-10,
+`docs/references.md` "Recency check" and "Phase 5C close-out" tables): most report training-set
+fits or random point splits; the closest (Besnard-Vauterin 2025, Bai 2021) hold out random
+isotopes without a physics baseline or calibration.
+
+**Design (each method twice).** (1) Replicate the paper's own protocol and recover its reported
+number (evidence that the re-implementation is faithful; ask the authors for code or data where
+possible); (2) evaluate under this project's protocol: nucleus and element hold-out, TALYS
+`global` and SMLO-systematics baselines, the noise floor (`evaluation/noise_floor.py`),
+calibration where the method gives uncertainties. The finding is the gap between the two.
+
+**Candidates.**
+
+| Group | Papers | In our scope? | Agent time |
+|---|---|---|---|
+| σ(γ,n) curves | Sun et al., NST 36, 52 (2025) (read); Sun et al., Nucl. Tech. 48, 050001 (2025) (read); Li, Zhang & Su, NST 33, 135 (2022) (read); Besnard-Vauterin et al., NIM B 566, 165771 (2025) (read) | partly (they include Z < 40) | 0.5–1 day each, plus 1–2 days once to extend the data scope and use the systematics baseline where TALYS was not run |
+| GDR parameters | Bai et al., PLB 815, 136147 (2021) (read); Wang et al., arXiv:2011.03869 (BNN with physics guides); Akkoyun et al. (Sn/U energies, 2017); LogitBoost + ANN (2022); Dag, KBS (2026) | yes (RIPL experimental table is local) | ~0.5 day each; extra value: propagate the parameters to σ(γ,n) on held-out nuclei |
+| light nuclei | Akkoyun et al. (p-shell, Ca); dipole strength in light nuclei, arXiv:2608.26988 | no ((γ,p) competition) | medium–high; not recommended |
+| dipole strength / moments | arXiv:2412.02876 (global dipole strength ANN); actinide σ₀ (EPJ Plus 2024) and E1 moments (Phys. Scr. 2025) | IAEA PSF database needed; actinides outside scope | 1–1.5 days; optional |
+
+**Effort.** Focused study (Sun 2025, Li 2022, Besnard-Vauterin 2025, Bai 2021, Wang et al.):
+agent ~1.5–2 weeks, reading 1–2 days, compute a few hours (small models). Broad study (8–10
+methods): ~3 weeks. Papers to obtain: `docs/paywalled-tracker.md`.
+
+**Risks.** Re-implementation fidelity (step 1 addresses it; some papers may not give enough
+detail); several papers from the same groups (keep the comparison constructive: what each
+method achieves under a fair protocol); scope differences (Z range, (γ,xn) yields vs (γ,n)) need
+like-for-like comparisons.
+
+**Decision point.** Read the not-yet-read candidates in full first (1–2 days), then confirm the
+list and the replication targets before any implementation.
 
 ---
 

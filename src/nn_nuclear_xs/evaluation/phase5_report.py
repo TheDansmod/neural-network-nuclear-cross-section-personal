@@ -303,6 +303,154 @@ def base_selection(index: RunIndex, n_boot: int) -> tuple[list[str], pd.DataFram
 # --------------------------------------------------------------------------------------
 
 
+# --------------------------------------------------------------------------------------
+# nested selection (independent review, issue 1): Steps A and B inside each outer fold
+# --------------------------------------------------------------------------------------
+
+LAMBDA_TO_MODEL = {  # chosen prior strength (Step A) -> the model run scored if the base is TALYS
+    "residual_talys_global_lam1": "residual_talys_global_lam1",
+    "residual_talys_global_lam01": "residual_talys_global_lam01",
+    "residual_talys_global_nopen": "residual_talys_global",
+}
+
+
+def _fold_nll(frames: dict[str, pd.DataFrame], fold: str) -> dict[str, pd.DataFrame]:
+    """Per-nucleus OOB NLL of each model on the OOB rows of ``fold`` common to all of them."""
+    sub = {n: f[f["fold"] == fold] for n, f in frames.items()}
+    shared: pd.Index | None = None
+    for f in sub.values():
+        k = pd.MultiIndex.from_frame(f[["dataset_id", "row", "fold"]])
+        shared = k if shared is None else shared.intersection(k)
+    return {n: oob_per_nucleus(f, shared) for n, f in sub.items()}
+
+
+def _d_hi(a: pd.DataFrame, b: pd.DataFrame, n_boot: int) -> tuple[float, float]:
+    """Mean NLL difference a - b over common nuclei and the upper end of its interval."""
+    common = a.index.intersection(b.index)
+    est, _, hi = bootstrap_ci(
+        (a.loc[common, "nll"] - b.loc[common, "nll"]).to_numpy(), n_boot=n_boot
+    )
+    return est, hi
+
+
+def _select_in_fold(frames: dict[str, pd.DataFrame], fold: str, n_boot: int) -> tuple[str, str]:
+    """Apply the pre-declared Steps A and B to one outer fold's OOB rows only.
+
+    Returns (chosen prior strength, model run to score for the fold's held-out nuclei).
+    """
+    ladder = [n for n in PENALTY_LADDER if n in frames]
+    per = _fold_nll({n: frames[n] for n in ladder}, fold)
+    chosen = min(ladder, key=lambda n: float(per[n]["nll"].mean()))
+    while chosen != ladder[0]:
+        stronger = ladder[ladder.index(chosen) - 1]
+        _, hi = _d_hi(per[chosen], per[stronger], n_boot)
+        if hi < 0:
+            break
+        chosen = stronger
+    model = LAMBDA_TO_MODEL[chosen]
+    bases = [c.name for c in CANDIDATES if c.name in frames]
+    if chosen == PENALTY_LADDER[-1] and len(bases) > 1:  # bases exist only at lambda = 0
+        per_b = _fold_nll({n: frames[n] for n in bases}, fold)
+        best = min(bases, key=lambda n: float(per_b[n]["nll"].mean()))
+        if best != CANDIDATES[0].name:
+            _, hi = _d_hi(per_b[best], per_b[CANDIDATES[0].name], n_boot)
+            model = best if hi < 0 else CANDIDATES[0].name
+    return chosen, model
+
+
+def nested_selection(index: RunIndex, n_boot: int) -> tuple[list[str], pd.DataFrame]:
+    """Make Steps A and B inside every outer fold of every seed, and score the result.
+
+    The headline selection (sections 1a, 1b) pools the OOB rows of all outer folds, so a
+    nucleus that is a test nucleus in one fold also informs the choice through its OOB rows in
+    the other folds. Here each fold chooses from its own OOB rows (training nuclei of that
+    fold only), and the fold's test nuclei are scored with that fold's choice.
+    """
+    names = (*PENALTY_LADDER, *(c.name for c in CANDIDATES))
+    seeds = sorted(set.intersection(*(set(index.get(n, "nucleus_kfold")) for n in PENALTY_LADDER)))
+    lines = ["## 1c. Nested selection (Steps A and B inside each outer fold)", ""]
+    if not seeds or not index.get(TALYS_REFERENCE, "nucleus_kfold"):
+        return [*lines, "Not available.", ""], pd.DataFrame()
+    choices = []
+    per_seed = []
+    for seed in seeds:
+        frames = {}
+        for n in names:
+            run = index.get(n, "nucleus_kfold").get(seed)
+            if run is not None:
+                f = oob_frame(run)
+                if not f.empty:
+                    frames[n] = f
+        fold_of = (
+            pd.read_parquet(
+                index.get(CANDIDATES[0].name, "nucleus_kfold")[seed] / "predictions.parquet",
+                columns=["nucleus", "fold"],
+            )
+            .drop_duplicates("nucleus")
+            .set_index("nucleus")["fold"]
+        )
+        parts = []
+        for fold in sorted(fold_of.unique()):
+            lam, model = _select_in_fold(frames, fold, n_boot)
+            choices.append({"seed": seed, "fold": fold, "lambda": lam, "model": model})
+            metrics = pd.read_csv(
+                index.get(model, "nucleus_kfold")[seed] / "metrics_per_nucleus.csv"
+            )
+            test = set(fold_of[fold_of == fold].index)
+            parts.append(metrics[metrics["nucleus"].isin(test)])
+        per_seed.append(pd.concat(parts).assign(seed=seed))
+    stacked = pd.concat(per_seed)
+    numeric = [c for c in stacked.columns if c not in {"nucleus", "window", "seed"}]
+    nested = stacked.groupby(["nucleus", "window"], as_index=False)[numeric].mean()
+    ref, _ = seed_averaged(index.get(TALYS_REFERENCE, "nucleus_kfold"))
+    chosen = pd.DataFrame(choices)
+    counts = chosen.value_counts(["lambda", "model"]).rename("folds").reset_index()
+    rows = []
+    for window in WINDOWS:
+        pc = paired_comparison(nested, ref, "ln_rms", window, n_boot=n_boot)
+        rows.append(
+            {
+                "window": window,
+                "n": pc.n_nuclei,
+                "median_model": float(nested.loc[nested["window"] == window, "ln_rms"].median()),
+                "d_mean": pc.mean_difference,
+                "d_lo": pc.ci_low,
+                "d_hi": pc.ci_high,
+            }
+        )
+    gate_rows = pd.DataFrame(rows)
+    lines += [
+        (
+            f"Seeds {', '.join(map(str, seeds))}, 5 outer folds each: every fold applies the "
+            "Step A and Step B rules to its own out-of-bag rows (its training nuclei only); "
+            "its held-out nuclei are scored with that fold's choice."
+        ),
+        "",
+        "| chosen prior | scored model | folds |",
+        "|---|---|---|",
+        *(
+            f"| `{r['lambda']}` | `{r['model']}` | {r['folds']} |"
+            for r in counts.to_dict("records")
+        ),
+        "",
+        "Nested model against TALYS `global` (nucleus k-fold, held-out nuclei):",
+        "",
+        "| window | nuclei | median ln-RMS | Δ mean [95 % CI] |",
+        "|---|---|---|---|",
+        *(
+            f"| {r['window']} | {r['n']} | {_fmt(r['median_model'])} | {_signed(r['d_mean'])} "
+            f"[{_signed(r['d_lo'])}, {_signed(r['d_hi'])}] |"
+            for r in gate_rows.to_dict("records")
+        ),
+        "",
+    ]
+    out = pd.concat(
+        [chosen.assign(kind="nested_choice"), gate_rows.assign(kind="nested_vs_talys")],
+        ignore_index=True,
+    )
+    return lines, out
+
+
 def paired_rows(
     index: RunIndex, models: tuple[str, ...], reference: str, scheme: str, n_boot: int
 ) -> pd.DataFrame:
@@ -754,6 +902,10 @@ def write_phase5_report(  # noqa: C901, PLR0912, PLR0915 - one linear report
     lines += sel_lines
     if not sel_table.empty:
         csv.append(sel_table.assign(kind="base_selection"))
+    nest_lines, nest_table = nested_selection(index, min(n_boot, 2000))
+    lines += nest_lines
+    if not nest_table.empty:
+        csv.append(nest_table)
 
     lines += ["## 2. The gate: Phase 5 models against TALYS `global` (held-out nuclei)", ""]
     gate_tables = []
