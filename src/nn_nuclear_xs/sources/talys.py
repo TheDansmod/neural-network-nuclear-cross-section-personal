@@ -20,7 +20,7 @@ prior of the residual model, and to measure the level-density (LD) sensitivity.
 
 **Variants.** Each variant is a set of TALYS keywords on top of the defaults (see
 ``VARIANTS``). Facts about TALYS-2.2 that decide them, checked in the manual
-(docs/talys.pdf) *and* in the source code of the installed build (file:line given):
+(docs/sources/talys.pdf) *and* in the source code of the installed build (file:line given):
 
 * ``legacy``: without ``legacy y`` TALYS stops for ``ldmodel`` 3, 4, 6 (also as
   ``ldmodelCN``), ``strength`` <= 7 and ``strengthM1`` not in {3, 8, 10, 11, 12}

@@ -31,8 +31,9 @@ keeps paths relative to the repository root, so ``unzip <file> -d <repo>`` resto
 * ``legacy`` (opt-in): ``talys_inputs/``, the 2026-11-29 decks and outputs that predate
   the Phase 1 fixes (the ld3/ld4/ld6 runs there never ran; plan D1).
 
-**Never included:** virtual environments and caches, ``docs/*.pdf`` (the thesis and
-the TALYS manual are kept out of git on purpose; a public release would publish them),
+**Never included:** virtual environments and caches, ``docs/sources/`` (the thesis,
+the manuals and the papers are kept out of git on purpose; a public release would publish
+them),
 and ``data/danish_thoughts.md`` (personal notes). These are outside every group.
 
 Inside the archive, ``RELEASE_MANIFEST.tsv`` lists every file with its size and

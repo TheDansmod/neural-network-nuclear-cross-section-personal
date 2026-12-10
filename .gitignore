@@ -38,20 +38,24 @@ wheels/
 # a full local RIPL-4 clone is no longer needed (only selected files are fetched); keep it out of git
 /RIPL-4
 
-# don't add thesis to repo.
-docs/thesis.pdf
-# don't add talys documentation to repo
-docs/talys.pdf
 # model runs written by `nnxs train` (re-creatable from configs/)
 /runs/
 # final-model grid predictions written by `nnxs predict` (regenerated; the checks are summarised in reports/)
 /predictions/
-# don't include the old session output
-docs/old_output_can_del.txt
 
 # Phase 4 sharded runs (scripts/ci_phase4.py): generated trial configs and local outputs
 /configs/ci_trial/
 /ci-out/
-# don't include empire pdf and report
-docs/empire.pdf
-docs/report/
+# local only (discusses the unpublished thesis)
+docs/llm-data-leakage.md
+# the pre-project origin/main tree of the old private repo (thesis, its data and code,
+# talys examples incl. third-party PDFs): local reference only, never publish
+/legacy_main/
+
+# docs/: third-party sources (thesis, TALYS and EMPIRE manuals, papers, slides) are
+# copyrighted or unpublished: local reference only, never publish
+/docs/sources/
+# any other PDF dropped into docs/ by hand
+/docs/**/*.pdf
+# the LaTeX report (local for now) and its build products
+/docs/report/

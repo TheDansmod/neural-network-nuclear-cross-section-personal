@@ -1,0 +1,232 @@
+# Phase 5 runs (physics-anchored models: residual error correction on a base, parametric GDR
+# model), split into shards over parallel runners, then merged. Same machinery as phase4.yml
+# (scripts/ci_phase4.py plans both phases).
+# MANUAL ONLY: Actions tab -> phase5 -> "Run workflow", or
+#   gh workflow run phase5.yml --ref <branch> -f mode=trial
+#   gh workflow run phase5.yml --ref <branch> -f mode=full -f stages=p5_screen
+#   gh workflow run phase5.yml --ref <branch> -f mode=full -f stages=p5_element,p5_experiment,p5_predict \
+#       -f p5_models=residual_talys_global,parametric_smlo
+# (workflow_dispatch needs this file on the default branch; --ref picks the code to run.)
+#
+# The ensemble-stacked residual (configs/residual_ensemble.toml) needs the Phase 4 ensemble's
+# exported predictions, which are made locally (`uv run nnxs export-base`) and published once as
+# a release asset:  gh release create phase5-base data/processed/phase5/bbnn_ensemble_base.parquet
+# then pass -f ensemble_base_release=phase5-base. Without it, residual_ensemble is not planned.
+#
+# Result: artifact "phase5-runs" (merged run directories + a preview report). Unpack it into
+# runs/ locally and run `uv run nnxs phase5-report` there (the comparison needs the Phase 3/4
+# runs, which are local). Local alternative: scripts/phase5_runs.sh, or
+# `uv run python scripts/ci_phase4.py run-local --mode full --stages p5_screen ...`.
+name: phase5
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "trial (tiny models, checks the machinery) or full (real runs)"
+        type: choice
+        options: [trial, full]
+        default: trial
+      stages:
+        description: "comma-separated: p5_screen,p5_element,p5_experiment,p5_predict"
+        type: string
+        default: "p5_screen"
+      seeds:
+        description: "seeds (full mode; trial always uses 1)"
+        type: string
+        default: "1,2,3,4,5"
+      experiment_seeds:
+        description: "experiment-out seeds (full mode)"
+        type: string
+        default: "1"
+      p5_models:
+        description: "configs for p5_element / p5_experiment / p5_predict (the first is predicted)"
+        type: string
+        default: "residual_talys_global,parametric_smlo"
+      ensemble_base_release:
+        description: "release tag holding bbnn_ensemble_base.parquet (empty: skip residual_ensemble)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase5-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  MODE: ${{ inputs.mode }}
+  BASE_FLAG: ${{ inputs.ensemble_base_release != '' && '--ensemble-base' || '--no-ensemble-base' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: plan
+        name: Shard plan
+        run: |
+          matrix=$(python3 scripts/ci_phase4.py matrix --mode "$MODE" \
+            --stages "${{ inputs.stages }}" --seeds "${{ inputs.seeds }}" \
+            --experiment-seeds "${{ inputs.experiment_seeds }}" \
+            --p5-models "${{ inputs.p5_models }}" $BASE_FLAG)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "$matrix" | python3 -c "import json,sys; m=json.load(sys.stdin)['include']; print(len(m), 'shard jobs'); [print(' ', j['id']) for j in m]"
+
+  data:
+    # fetch the pinned inputs once into the cache; every other job restores it
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - id: cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: data/raw
+          key: data-raw-${{ hashFiles('data/sources.lock.json') }}
+      - name: Fetch (checked against data/sources.lock.json)
+        run: uv run nnxs -q fetch
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: data/raw
+          key: data-raw-${{ hashFiles('data/sources.lock.json') }}
+      - run: uv run nnxs -q build
+      - name: Same training table as the local runs (contents; see scripts/ci_phase4.py)
+        run: uv run python scripts/ci_phase4.py check-data
+      - name: Keep the table for diagnosis if the check failed
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: data-mismatch
+          path: data/processed/bbnn_points.parquet
+          retention-days: 7
+      - name: Phase 4 ensemble predictions (base of residual_ensemble)
+        if: inputs.ensemble_base_release != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p data/processed/phase5
+          gh release download "${{ inputs.ensemble_base_release }}" -p bbnn_ensemble_base.parquet \
+            -D data/processed/phase5 --clobber
+          sha256sum data/processed/phase5/bbnn_ensemble_base.parquet
+      # every other job uses exactly these files: one build, one manifest (merge-shards
+      # refuses shards whose data manifests differ, and the manifest records the build time)
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: data-built
+          path: |
+            data/processed
+            data/interim
+          retention-days: 7
+          if-no-files-found: error
+
+  shard:
+    needs: [plan, data]
+    runs-on: ubuntu-latest
+    timeout-minutes: 355 # GitHub's limit is 360
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: shard ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: data-built
+          path: data
+      - if: inputs.mode == 'trial'
+        run: uv run python scripts/ci_phase4.py trial-configs
+      - name: Train shard ${{ matrix.shard }}
+        run: |
+          jobs=${{ matrix.jobs }}
+          [ "$jobs" -gt 0 ] || jobs=$(nproc)
+          uv run nnxs -q train "${{ matrix.config }}" --seeds "${{ matrix.seed }}" \
+            --scheme "${{ matrix.scheme }}" --shard "${{ matrix.shard }}" --jobs "$jobs" \
+            --runs ci-out/shards
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: shard-${{ matrix.id }}
+          path: ci-out/shards
+          retention-days: 7
+          if-no-files-found: error
+
+  predict:
+    if: contains(inputs.stages, 'p5_predict')
+    needs: data
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: data-built
+          path: data
+      - name: Raw RIPL tables (grid features need the level densities and D1M strength)
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: data/raw
+          key: data-raw-${{ hashFiles('data/sources.lock.json') }}
+          fail-on-cache-miss: true
+      - name: Predict (the first p5_models config, refitted on all data, 55 lanthanides)
+        run: |
+          model=$(echo "${{ inputs.p5_models }}" | cut -d, -f1)
+          if [ "$MODE" = trial ]; then
+            uv run python scripts/ci_phase4.py trial-configs
+            config=configs/ci_trial/$model.toml; seeds=1
+          else
+            config=configs/$model.toml; seeds="${{ inputs.seeds }}"
+          fi
+          uv run nnxs -q predict "$config" --seeds "$seeds" --jobs "$(nproc)" --out ci-out/predictions
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phase5-predictions
+          path: ci-out/predictions
+          retention-days: 30
+
+  merge:
+    needs: shard
+    # runs after failed shards too (merging the complete runs), not when none ran
+    if: ${{ !cancelled() && needs.shard.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: data-built
+          path: data
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: shard-*
+          path: ci-out/shards
+      - name: Merge shards into runs (complete groups; fails if any group is incomplete)
+        run: uv run nnxs merge-shards ci-out/shards --runs ci-out/runs --partial
+      - name: Preview Phase 5 report (only the runs of this workflow)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: uv run nnxs -q phase5-report --runs ci-out/runs --out ci-out/runs/model_comparison_preview.md --n-boot 2000
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: phase5-runs
+          path: ci-out/runs
+          retention-days: 30

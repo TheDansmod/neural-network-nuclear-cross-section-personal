@@ -81,6 +81,9 @@ command exits with status 1.
   Actions tab → ci → Run workflow, or `gh workflow run ci.yml --ref <branch>`) to save the
   private repository's Actions minutes.
 
+- **docs/**: plan, verification register, logging conventions; the report and third-party
+  sources are local only. Index: `docs/README.md`.
+
 ## Data Provenance
 
 Every input is pinned to an immutable version. `nnxs fetch` reproduces `data/raw/`
@@ -962,6 +965,55 @@ same code commit and data) and writes the ordinary run, identical to the unshard
 data once, checks that its contents equal the local build (`ci_phase4.py check-data`:
 exact for non-float columns, relative 1e-9 for floats, since another CPU can differ in the
 last bits), and gives every job that same build.
+
+## Phase 4: uncertainty quantification (results, 2026-12-09)
+
+Report: `reports/uq_calibration.md` (`uv run nnxs uq-report`); accuracy against `bbnn_core`:
+`reports/uq_accuracy_vs_bbnn_core.csv`; plan §4.4; PDF record `docs/report/` (local).
+
+- **Method:** a 10-member deep ensemble of heteroscedastic BB-NNs (bootstrap over nuclei) with a
+  per-data-set normalisation factor. **No Bayesian network is adopted:** MC-dropout and
+  last-layer Laplace are worse on held-out NLL (+0.04); NUTS on a 2×32 network converges
+  (R̂ ≤ 1.0065, no divergences) but is far worse (ΔNLL +0.52).
+- **Accuracy:** better than the single tuned network in every window (k-fold; significant in
+  W3 and W4, where the Phase 3 heavy tail disappears: mean Δ ln-RMS −0.33).
+- **Calibration (nucleus level):** 95 % intervals calibrated in every split (0.957–0.966);
+  68 % intervals over-cover in k-fold (0.765) and experiment-out (0.743), nominal in
+  element-out (0.685). Quantile recalibration fitted on out-of-bag predictions passes the gate
+  for k-fold and experiment-out but under-covers element-out (0.601): stated limitation.
+- **Random effect:** same accuracy; without it the held-out NLL is slightly better on k-fold
+  (the decision rule's outcome, recorded; element-out of that variant still open).
+- The out-of-bag recalibration shortcut agrees with true nested CV (T within 0.05).
+
+## Phase 5: physics-anchored models (results, 2026-12-10)
+
+Report: `reports/model_comparison.md` (`uv run nnxs phase5-report`); plan §5.5; PDF record
+chapter 10 of `docs/report/` (local).
+
+- **Model:** σ = σ_TALYS,global · exp(g), a 10-member ensemble that learns only the correction g
+  (Phase 4 machinery unchanged). The base (TALYS, analytic, GBT, Phase 4 ensemble) and the prior
+  strength were chosen on out-of-bag predictions of training nuclei, by rules fixed in advance:
+  TALYS won outright, with no explicit penalty on g.
+- **Gate passed:** better than TALYS at threshold on held-out nuclei, elements and experiments
+  (Δ ln-RMS ≈ −0.02, about 2 %), at the peak on two of three; the first model to beat
+  zero-parameter physics below S₂ₙ. Ties the Phase 4 ensemble in accuracy; adds a threshold law
+  (3 vs 13 nuclei fail the check) and intervals that stay calibrated on held-out elements.
+- **Parametric GDR model:** also beats TALYS at threshold, but its GDR parameters are not closer
+  to the measured resonances (they absorb the 1n/2n sharing problem, D19).
+- **Which LD model?** On reference-quality data no model beats TALYS's default (constant
+  temperature + Fermi gas) at threshold; consistent with RIPL-3, the IAEA 2025 assessment and
+  Oslo-data comparisons. Above S₂ₙ the ranking is confounded by D19.
+
+## Phase 5 runs: local or on GitHub Actions
+
+Same three routes as Phase 4: `scripts/phase5_runs.sh base screen element experiment predict
+report` (local; keep the thermal guard running), `uv run python scripts/ci_phase4.py run-local
+--mode full --stages p5_screen ...`, or `.github/workflows/phase5.yml` (manual trigger;
+`-f mode=trial` first). The ensemble-stacked residual needs the exported Phase 4 predictions
+(`uv run nnxs export-base`, then once `gh release create phase5-base
+data/processed/phase5/bbnn_ensemble_base.parquet` and `-f ensemble_base_release=phase5-base`).
+Large artifacts: `scripts/download_artifact.sh <run-id> <name> <dest>` (parallel range
+requests; a single `gh run download` connection was throttled to ~0.13 MB/s).
 
 ## Contributors
 This work is a collaboration between:

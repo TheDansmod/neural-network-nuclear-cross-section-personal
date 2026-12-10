@@ -1,0 +1,50 @@
+# residual_talys_global: Phase 5.1 primary model (plan 5.1): sigma_TALYS,global x exp(g), g a small
+# ensemble with the Phase 4 likelihood (models/residual.py). Network size fixed, not tuned (a choice).
+# Run: uv run nnxs train configs/residual_talys_global.toml --seeds 1,2,3,4,5 --jobs 4 [--scheme element_out|experiment_out]
+name = "residual_talys_global"
+seed = 1
+
+[data]
+feature_set = "residual"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true  # required: the fold tables carry norm_dataset_rel_unc
+z_min = 0
+z_max = 200
+train_filter = ""
+train_on_raw = false
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "residual_ensemble"
+
+[model.params]
+hidden = [64, 64]
+activation = "silu"
+dropout = 0.05
+learning_rate = 0.003
+weight_decay = 0.0001
+abs_floor_mb = 0.5
+beta_nll = 0.0
+random_effect = true
+tau_reference = 0.05  # as Phase 4 (references.md, Phase 4)
+tau_unnormalised = 0.15
+max_epochs = 2000
+patience = 100
+n_members = 10
+bootstrap = true
+base = "talys:global"
+residual_penalty = 0.0  # step A (reports/model_comparison.md 1a, 2026-12-10): lambda = 0 chosen over 1 and 0.1 by OOB NLL; weight decay remains
+ncp_weight = 0.0
+ncp_noise = 1.0
+max_log_correction = 4.0
+base_floor_mb = 0.1
+stack_k = 5
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true
