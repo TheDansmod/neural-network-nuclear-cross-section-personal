@@ -24,7 +24,7 @@ on:
         options: [trial, full]
         default: trial
       stages:
-        description: "comma-separated: no_re,kfold,element,experiment,compare,nuts,nested,predict"
+        description: "comma-separated: no_re,no_re_element,kfold,element,experiment,compare,nuts,nested,predict"
         type: string
         default: "element,experiment,compare,nuts,nested,predict"
       seeds:

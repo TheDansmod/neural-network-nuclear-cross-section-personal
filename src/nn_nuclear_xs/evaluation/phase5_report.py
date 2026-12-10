@@ -53,6 +53,7 @@ import pandas as pd
 from loguru import logger as log
 
 from nn_nuclear_xs.config.data import LANTHANIDES_Z, DataConfig
+from nn_nuclear_xs.evaluation import noise_floor as nf
 from nn_nuclear_xs.evaluation.metrics import bootstrap_ci, paired_comparison, per_nucleus_metrics
 from nn_nuclear_xs.evaluation.report import RunIndex, seed_averaged
 from nn_nuclear_xs.evaluation.uq_report import (
@@ -623,6 +624,103 @@ def ld_study(data_config: DataConfig, n_boot: int) -> tuple[pd.DataFrame, pd.Dat
 # --------------------------------------------------------------------------------------
 
 
+FLOOR_MODELS = ("talys_global", "residual_talys_global", "bbnn_ensemble")
+
+
+def noise_floor_section(
+    index: RunIndex, data_config: DataConfig, n_boot: int
+) -> tuple[list[str], pd.DataFrame]:
+    """Section 8: the data's own disagreement, and how close the models come to it (5C, C1)."""
+    from nn_nuclear_xs.models.data import load_points, prepare_points  # noqa: PLC0415
+
+    points = prepare_points(load_points(data_config))
+    pairs = nf.pair_table(points)
+    oracle = nf.oracle_per_nucleus(points)
+    summary = nf.floor_summary(pairs, oracle, n_boot=n_boot)
+    fac = nf.facility_summary(pairs)
+    lines = [
+        "## 8. The data's noise floor and the room left (plan 5C, C1)",
+        "",
+        (
+            "`evaluation/noise_floor.py`. *Pair floor*: for every pair of data sets of one "
+            "nucleus, ln-RMS of one against the other on the common energy range (normalised "
+            "values, scored points only); median over pairs per nucleus, then over nuclei; "
+            "÷√2 = one set's error if both have independent errors of equal size. *Oracle*: "
+            "each data set predicted from the nucleus's other sets (it has seen the nucleus's "
+            "own data, so it is optimistic as a model but carries the other sets' noise)."
+        ),
+        "",
+        "| window | pair nuclei | data vs data [95 % CI] | one-set floor | oracle n | oracle |",
+        "|---|---|---|---|---|---|",
+    ]
+    lines += [
+        f"| {r['window']} | {r['pair_nuclei']} | {_fmt(r['pair_median'])} "
+        f"[{_fmt(r['pair_lo'])}, {_fmt(r['pair_hi'])}] | {_fmt(r['one_set_floor'])} | "
+        f"{r['oracle_nuclei']} | {_fmt(r['oracle_median'])} |"
+        for r in summary.to_dict("records")
+    ]
+    lines += [
+        "",
+        (
+            "Pair floor by facility combination (median over nuclei; signed offset = "
+            "ln(second / first) of the pair name, after normalisation):"
+        ),
+        "",
+        "| facilities | window | nuclei | ln-RMS | offset |",
+        "|---|---|---|---|---|",
+    ]
+    for r in fac[fac["nuclei"] >= 3].itertuples():  # noqa: PLR2004 - at least 3 nuclei
+        lines.append(
+            f"| {r['facilities']} | {r['window']} | {r['nuclei']} | {_fmt(r['ln_rms'])} | "
+            f"{_signed(r['mean_ln'])} |"
+        )
+    tables: dict[str, pd.DataFrame] = {}
+    lcs: dict[str, pd.DataFrame] = {}
+    for name in FLOOR_MODELS:
+        runs = index.get(name, "nucleus_kfold")
+        if runs:
+            tables[name], _ = seed_averaged(runs)
+            lcs[name] = nf.facility_only_per_nucleus(runs, "LCS")
+    head = nf.headroom_rows(tables, oracle, n_boot=n_boot)
+    lines += [
+        "",
+        "Models against the oracle on the same nuclei (nucleus k-fold; Δ = model - oracle):",
+        "",
+        "| model | window | nuclei | Δ mean [95 % CI] |",
+        "|---|---|---|---|",
+        *(
+            f"| `{r['model']}` | {r['window']} | {r['n']} | {_signed(r['d_mean'])} "
+            f"[{_signed(r['d_lo'])}, {_signed(r['d_hi'])}] |"
+            for r in head.to_dict("records")
+        ),
+    ]
+    out = [summary.assign(kind="noise_floor"), fac.assign(kind="noise_floor_facility")]
+    out.append(head.assign(kind="vs_oracle"))
+    if "talys_global" in lcs:
+        ref = lcs.pop("talys_global")
+        lcs_rows = nf.headroom_rows(lcs, ref, n_boot=n_boot)
+        talys_med = {w: float(ref.loc[ref["window"] == w, "ln_rms"].median()) for w in nf.WINDOWS}
+        lines += [
+            "",
+            (
+                "Scored on laser-Compton (LCS) points only (modern, sorting-free data; "
+                "Δ = model - TALYS `global`, nucleus k-fold):"
+            ),
+            "",
+            "| model | window | nuclei | median (model / TALYS) | Δ mean [95 % CI] |",
+            "|---|---|---|---|---|",
+            *(
+                f"| `{r['model']}` | {r['window']} | {r['n']} | {_fmt(r['median_model'])} / "
+                f"{_fmt(talys_med[r['window']])} | {_signed(r['d_mean'])} "
+                f"[{_signed(r['d_lo'])}, {_signed(r['d_hi'])}] |"
+                for r in lcs_rows.to_dict("records")
+            ),
+        ]
+        out.append(lcs_rows.assign(kind="lcs_only_vs_talys"))
+    lines.append("")
+    return lines, pd.concat(out, ignore_index=True)
+
+
 def write_phase5_report(  # noqa: C901, PLR0912, PLR0915 - one linear report
     runs_root: Path = Path("runs"),
     out: Path = Path("reports/model_comparison.md"),
@@ -835,6 +933,10 @@ def write_phase5_report(  # noqa: C901, PLR0912, PLR0915 - one linear report
             + ", ".join(f"{w} {_fmt(float(spread.get(w, np.nan)))}" for w in WINDOWS),
             "",
         ]
+
+    floor_lines, floor_table = noise_floor_section(index, data_config, min(n_boot, 2000))
+    lines += floor_lines
+    csv.append(floor_table)
 
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n")

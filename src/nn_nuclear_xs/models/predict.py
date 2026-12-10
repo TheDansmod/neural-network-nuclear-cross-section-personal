@@ -200,8 +200,46 @@ def _peak_window(row: pd.Series) -> tuple[float, float]:
     return float(row["target_s_n"]) + PEAK_MIN_ABOVE_SN_MEV, e_hi + w_hi / 2
 
 
-def nucleus_checks(predictions: pd.DataFrame) -> pd.DataFrame:
-    """One row per nucleus: integral, peak, threshold continuity and pass/fail flags."""
+def _by_nucleus(frame: pd.DataFrame) -> list[tuple[int, int, pd.DataFrame]]:
+    """Return (Z, A, rows) per nucleus."""
+    keys = frame[["z", "a"]].drop_duplicates().itertuples(index=False)
+    return [(int(z), int(a), frame[(frame["z"] == z) & (frame["a"] == a)]) for z, a in keys]
+
+
+def talys_reference_integrals(
+    data_config: DataConfig, predictions: pd.DataFrame
+) -> dict[tuple[int, int], float]:
+    """Integral of TALYS ``global`` sigma(gamma,n) over each nucleus's prediction grid.
+
+    The reference for the isotopic-smoothness check (plan 5C, C7): along an isotope chain the
+    (gamma,n) integral falls as S_2n drops and (gamma,2n) takes over, so the check compares
+    prediction / TALYS ratios, not raw integrals. Empty if the TALYS table is missing.
+    """
+    path = data_config.paths.processed / "talys" / "talys_xs.parquet"
+    if not path.is_file():
+        log.warning("{} not found: smoothness check falls back to raw integrals", path)
+        return {}
+    talys = pd.read_parquet(path, columns=["variant", "z", "a", "energy_mev", "xs_gn_mb"])
+    talys = talys[talys["variant"] == "global"]
+    out: dict[tuple[int, int], float] = {}
+    for z, a, grp in _by_nucleus(predictions):
+        t = talys[(talys["z"] == z) & (talys["a"] == a)].sort_values("energy_mev")
+        if t.empty:
+            continue
+        e = np.sort(grp["energy_mev"].unique())
+        sigma = np.interp(e, t["energy_mev"], t["xs_gn_mb"], left=0.0, right=0.0)
+        out[z, a] = float(np.trapezoid(sigma, e))
+    return out
+
+
+def nucleus_checks(
+    predictions: pd.DataFrame, reference: dict[tuple[int, int], float] | None = None
+) -> pd.DataFrame:
+    """One row per nucleus: integral, peak, threshold continuity and pass/fail flags.
+
+    ``reference``: an integral per (Z, A) (``talys_reference_integrals``); if given, the
+    smoothness check compares integral / reference along each isotope chain.
+    """
     member_cols = [c for c in predictions.columns if c.startswith("pred_seed")]
     rows = []
     for nucleus, unsorted in predictions.groupby("nucleus", sort=False):
@@ -243,14 +281,26 @@ def nucleus_checks(predictions: pd.DataFrame) -> pd.DataFrame:
         checks["peak_window_lo"], checks["peak_window_hi"]
     )
     checks["ok_threshold"] = checks["threshold_fraction"] < THRESHOLD_FRACTION_MAX
+    ref = reference or {}
+    checks["reference_integral_mb_mev"] = [
+        ref.get((int(z), int(a)), np.nan) for z, a in zip(checks["z"], checks["a"], strict=True)
+    ]
     return _isotopic_smoothness(checks)
 
 
 def _isotopic_smoothness(checks: pd.DataFrame) -> pd.DataFrame:
-    """Unmeasured integrals against the nearest measured isotopes of the same element."""
+    """Unmeasured integrals against the nearest measured isotopes of the same element.
+
+    With a reference integral (TALYS ``global``) for the nucleus and its neighbours, the
+    quantity compared is integral / reference, so a trend that the physics itself predicts
+    along the chain is not flagged; otherwise the raw integral.
+    """
     out = checks.copy()
+    if "reference_integral_mb_mev" not in out:
+        out["reference_integral_mb_mev"] = np.nan
     out["neighbour_lo"] = np.nan
     out["neighbour_hi"] = np.nan
+    out["smooth_quantity"] = "integral"
     out["ok_smooth"] = True
     for i, row in out[~out["has_data"]].iterrows():
         same = out[(out["z"] == row["z"]) & out["has_data"]]
@@ -260,18 +310,33 @@ def _isotopic_smoothness(checks: pd.DataFrame) -> pd.DataFrame:
         if neighbours.empty:
             log.info("{}: no measured isotope of the element; smoothness not tested", row["label"])
             continue
-        lo = float(neighbours["integral_mb_mev"].min())
-        hi = float(neighbours["integral_mb_mev"].max())
-        margin = SMOOTHNESS_SIGMAS * float(row["integral_std_mb_mev"])
+        refs = pd.concat(
+            [
+                neighbours["reference_integral_mb_mev"],
+                pd.Series([row["reference_integral_mb_mev"]]),
+            ]
+        )
+        if np.isfinite(refs.to_numpy(dtype=float)).all() and (refs > 0).all():
+            values = neighbours["integral_mb_mev"] / neighbours["reference_integral_mb_mev"]
+            value = row["integral_mb_mev"] / row["reference_integral_mb_mev"]
+            margin = (
+                SMOOTHNESS_SIGMAS * row["integral_std_mb_mev"] / row["reference_integral_mb_mev"]
+            )
+            out.loc[i, "smooth_quantity"] = "integral / TALYS"
+        else:
+            values, value = neighbours["integral_mb_mev"], row["integral_mb_mev"]
+            margin = SMOOTHNESS_SIGMAS * float(row["integral_std_mb_mev"])
+        lo, hi = float(values.min()), float(values.max())
         out.loc[i, ["neighbour_lo", "neighbour_hi"]] = [lo, hi]
-        ok = lo - margin <= row["integral_mb_mev"] <= hi + margin
+        ok = lo - margin <= value <= hi + margin
         out.loc[i, "ok_smooth"] = ok
         if not ok:
             log.warning(
-                "{}: integral {:.0f} mb MeV outside its measured neighbours' range "
-                "[{:.0f}, {:.0f}] +- {:.0f} (3 x ensemble spread)",
+                "{}: {} {:.3g} outside its measured neighbours' range [{:.3g}, {:.3g}] "
+                "+- {:.3g} (3 x ensemble spread)",
                 row["label"],
-                row["integral_mb_mev"],
+                out.loc[i, "smooth_quantity"],
+                value,
                 lo,
                 hi,
                 margin,
@@ -333,7 +398,7 @@ def predict_from_file(
                 or c.startswith(("pred_", "target_gdr", "target_s_"))
             ]
             result[keep].to_parquet(out_dir / "predictions.parquet", index=False)
-            checks = nucleus_checks(result)
+            checks = nucleus_checks(result, talys_reference_integrals(data_config, result))
             checks.to_csv(out_dir / "checks.csv", index=False)
             _log_checks(checks)
             _plot_all(result, data_config, out_dir)

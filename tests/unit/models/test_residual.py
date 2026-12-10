@@ -110,7 +110,8 @@ def test_zero_correction_reproduces_the_base_exactly() -> None:
     member = ResidualMember(replace(SMALL, max_epochs=5, patience=5), FEATURES)
     member.fit(table, rows(len(table.frame)))
     assert member.network is not None
-    last = member.network[-1]
+    last = list(member.network.children())[-1]
+    assert isinstance(last, torch.nn.Linear)
     with torch.no_grad():
         last.weight[0].zero_()
         last.bias[0].zero_()
@@ -175,7 +176,8 @@ def test_noise_contrastive_prior_falls_back_to_the_base_far_away(
 
     def median_abs_g(ensemble: ResidualEnsemble, a: float) -> float:
         frame = with_base(synthetic_table(SyntheticSpec(masses=(a,), seed=3))[0], 1.0).frame
-        member_g = [m.log_correction(frame) for m in ensemble.members]
+        members = [m for m in ensemble.members if isinstance(m, ResidualMember)]
+        member_g = [m.log_correction(frame) for m in members]
         return float(np.median(np.abs(np.mean(member_g, axis=0))))
 
     inside = median_abs_g(ncp, 150.0)
