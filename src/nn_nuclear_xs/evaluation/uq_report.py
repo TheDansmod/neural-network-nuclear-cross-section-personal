@@ -41,7 +41,7 @@ Everything is computed from the run directories (``runs/``), never from memory:
 import json
 import math
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import matplotlib as mpl
@@ -57,6 +57,7 @@ from nn_nuclear_xs.evaluation.calibration import (
     fit_variance_temperature,
     half_width,
     nucleus_scores,
+    quantile_interval,
     reliability_curve,
 )
 from nn_nuclear_xs.evaluation.report import RunIndex
@@ -176,6 +177,7 @@ class Recalibration:
 
     temperature: float
     conformal: dict[float, float]
+    quantile: dict[float, tuple[float, float]] = field(default_factory=dict)
 
 
 def fit_recalibration(calibration: pd.DataFrame) -> Recalibration:
@@ -187,7 +189,11 @@ def fit_recalibration(calibration: pd.DataFrame) -> Recalibration:
         )
         for level in LEVELS
     }
-    return Recalibration(t, q)
+    quant = {
+        level: quantile_interval(calibration["nucleus"], calibration["z"], level)
+        for level in LEVELS
+    }
+    return Recalibration(t, q, quant)
 
 
 def apply_recalibration(held: pd.DataFrame, recal: dict[str, Recalibration]) -> pd.DataFrame:
@@ -199,6 +205,15 @@ def apply_recalibration(held: pd.DataFrame, recal: dict[str, Recalibration]) -> 
         q = out["fold"].map({f: r.conformal[level] for f, r in recal.items()})
         # coverage of the conformal interval mu +/- q sd_meas, expressed as a z for reuse
         out[f"z_conf_{round(100 * level)}"] = out["z"] * half_width(level) / q
+        # quantile recalibration: covered iff lo <= z <= hi; mapped onto +-half_width so
+        # the coverage code can be reused (z_q in [-h, h] <=> z in [lo, hi])
+        if not all(level in r.quantile for r in recal.values()):
+            continue  # no quantile recalibration fitted (e.g. hand-made Recalibration)
+        lo = out["fold"].map({f: r.quantile[level][0] for f, r in recal.items()})
+        hi = out["fold"].map({f: r.quantile[level][1] for f, r in recal.items()})
+        h = half_width(level)
+        mid, half = (hi + lo) / 2, (hi - lo) / 2
+        out[f"z_quant_{round(100 * level)}"] = (out["z"] - mid) * h / half
     return out
 
 
@@ -230,12 +245,19 @@ def recalibrated_coverage(held: pd.DataFrame) -> pd.DataFrame:
         key = f"cov_{round(100 * level)}"
         conf = coverage_table(held.assign(z=held[f"z_conf_{round(100 * level)}"]))
         frac = conf[conf["window"] == WINDOW_ALL]
+        quant_col = f"z_quant_{round(100 * level)}"
+        quant = coverage_table(held.assign(z=held.get(quant_col, np.nan)))
         rows.append(
             {
                 "level": level,
                 "temperature": float(per_t.loc[per_t["window"] == WINDOW_ALL, key].mean()),
                 "conformal": float(frac[key].mean()),
                 "conformal_nuclei_covered": float((frac[key] >= level).mean()),
+                "quantile": (
+                    float(quant.loc[quant["window"] == WINDOW_ALL, key].mean())
+                    if quant_col in held
+                    else float("nan")
+                ),
             }
         )
     return pd.DataFrame(rows)
@@ -432,10 +454,11 @@ def write_uq_report(  # noqa: C901, PLR0912, PLR0915 - one linear report
     lines += ["## Ensemble recalibrated on out-of-bag predictions (decision 1)", ""]
     lines += [
         (
-            "| scheme | seed | median T | level | temperature cov | conformal cov | "
+            "| scheme | seed | median T | level | temperature cov | quantile cov | "
+            "conformal cov | "
             "nuclei with ≥ level covered (conformal) |"
         ),
-        "|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|",
     ]
     gate_rows = []
     recal_frames: dict[str, list[pd.DataFrame]] = {}
@@ -452,7 +475,7 @@ def write_uq_report(  # noqa: C901, PLR0912, PLR0915 - one linear report
             for _, r in cov.iterrows():
                 lines.append(
                     f"| {scheme} | {seed} | {_fmt(t_med, 2)} | {r['level']:.2f} | "
-                    f"{_fmt(r['temperature'])} | {_fmt(r['conformal'])} | "
+                    f"{_fmt(r['temperature'])} | {_fmt(r['quantile'])} | {_fmt(r['conformal'])} | "
                     f"{_fmt(r['conformal_nuclei_covered'])} |"
                 )
             csv_rows.append(cov.assign(method="ensemble", scheme=scheme, seed=seed, kind="oob"))
@@ -473,6 +496,18 @@ def write_uq_report(  # noqa: C901, PLR0912, PLR0915 - one linear report
                 f"| {scheme} | {name} | {_fmt(s['cov_68'])} | {_fmt(s['cov_95'])} | "
                 f"{'PASS' if ok else 'FAIL'} |"
             )
+        # quantile recalibration: one z column per level
+        cov = {}
+        for lv in LEVELS:
+            key = f"cov_{round(100 * lv)}"
+            table = seed_averaged_coverage({0: pooled.assign(z=pooled[f"z_quant_{key[4:]}"])})
+            cov[lv] = float(summarise(table).set_index("window").loc[WINDOW_ALL, key])
+        ok = all(abs(cov[lv] - lv) <= GATE_TOLERANCE[lv] for lv in LEVELS)
+        gate_rows.append({"scheme": scheme, "recalibration": "quantile (OOB)", "pass": ok})
+        lines.append(
+            f"| {scheme} | quantile (OOB) | {_fmt(cov[0.68])} | {_fmt(cov[0.95])} | "
+            f"{'PASS' if ok else 'FAIL'} |"
+        )
     lines.append("")
 
     # ---- nested check -----------------------------------------------------------------
@@ -495,15 +530,15 @@ def write_uq_report(  # noqa: C901, PLR0912, PLR0915 - one linear report
             )
         lines += [
             "",
-            "| recalibration | level | temperature cov | conformal cov |",
-            "|---|---|---|---|",
+            "| recalibration | level | temperature cov | quantile cov | conformal cov |",
+            "|---|---|---|---|---|",
         ]
         for label, recal in (("OOB shortcut", oob), ("true nested", nested)):
             cov = recalibrated_coverage(apply_recalibration(held, recal))
             for _, r in cov.iterrows():
                 lines.append(
                     f"| {label} | {r['level']:.2f} | {_fmt(r['temperature'])} | "
-                    f"{_fmt(r['conformal'])} |"
+                    f"{_fmt(r['quantile'])} | {_fmt(r['conformal'])} |"
                 )
             csv_rows.append(cov.assign(method="ensemble", scheme="nucleus_kfold", kind=label))
     else:

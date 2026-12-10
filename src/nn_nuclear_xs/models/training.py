@@ -133,7 +133,9 @@ def make_model(config: RunConfig, table: TrainingTable) -> Model:  # noqa: PLR09
     replica; ``params.n_trials``, default 15), ``gbt`` (gradient-boosted trees), and the
     Phase 4 ``bbnn_hetero`` (one heteroscedastic BB-NN with data-set factors) and
     ``bbnn_ensemble`` (deep ensemble of those; models.uq), and their comparisons
-    ``bbnn_mcdropout`` and ``bbnn_laplace`` (models.uq_compare), and ``bnn_nuts`` (models.nuts).
+    ``bbnn_mcdropout`` and ``bbnn_laplace`` (models.uq_compare), and ``bnn_nuts`` (models.nuts);
+    Phase 5 ``residual_ensemble`` (a base corrected by exp(g); models.residual) and
+    ``parametric_ensemble`` (per-nucleus SMLO parameters; models.parametric).
     """
     from nn_nuclear_xs.models.gbt import GBTModel, GBTParams  # noqa: PLC0415
     from nn_nuclear_xs.models.hpo import ThesisReplica, TunedBBNN  # noqa: PLC0415
@@ -162,9 +164,20 @@ def make_model(config: RunConfig, table: TrainingTable) -> Model:  # noqa: PLR09
         return GBTModel(GBTParams.from_dict({**params, "seed": config.seed}), columns)
     if kind in PHASE4_KINDS:
         return _uq_model(kind, params, columns, config.seed)
+    if kind in PHASE5_KINDS:
+        return _phase5_model(kind, params, columns, config.seed)
     if kind in {"talys", "analytic"}:
         return _talys_model(kind, params)
-    known = [*column_baselines, "bbnn", "thesis_mlp", "gbt", *PHASE4_KINDS, "talys", "analytic"]
+    known = [
+        *column_baselines,
+        "bbnn",
+        "thesis_mlp",
+        "gbt",
+        *PHASE4_KINDS,
+        *PHASE5_KINDS,
+        "talys",
+        "analytic",
+    ]
     msg = f"unknown model kind {kind!r}; choose one of {sorted(known)}"
     raise KeyError(msg)
 
@@ -210,6 +223,20 @@ def _uq_model(kind: str, params: dict[str, Any], columns: tuple[str, ...], seed:
     return LastLayerLaplaceBBNN(
         uq, columns, likelihood_weighting=str(extra.get("likelihood_weighting", "nucleus"))
     )
+
+
+PHASE5_KINDS = frozenset({"residual_ensemble", "parametric_ensemble"})
+
+
+def _phase5_model(kind: str, params: dict[str, Any], columns: tuple[str, ...], seed: int) -> Model:
+    """Build a Phase 5 model: the residual (models.residual) or parametric (models.parametric)."""
+    if kind == "residual_ensemble":
+        from nn_nuclear_xs.models.residual import ResidualModel, ResidualParams  # noqa: PLC0415
+
+        return ResidualModel(ResidualParams.from_dict({**params, "seed": seed}), columns)
+    from nn_nuclear_xs.models.parametric import ParametricModel, ParametricParams  # noqa: PLC0415
+
+    return ParametricModel(ParametricParams.from_dict({**params, "seed": seed}), columns)
 
 
 def _talys_model(kind: str, params: dict[str, object]) -> Model:

@@ -14,9 +14,10 @@
 # You should have received a copy of the GNU General Public License along with
 # this program. If not, see <https://www.gnu.org/licenses/>.
 
-"""Phase 4 runs split into shards: one plan for GitHub Actions and for a local machine.
+"""Phase 4 and 5 runs split into shards: one plan for GitHub Actions and a local machine.
 
-The stages are those of ``scripts/phase4_runs.sh``; each cross-validation run is split
+The stages are those of ``scripts/phase4_runs.sh`` and ``scripts/phase5_runs.sh`` (``p5_*``,
+workflow ``.github/workflows/phase5.yml``); each cross-validation run is split
 into shards of whole outer folds (``nnxs train --shard I/N``), and ``nnxs merge-shards``
 turns the shards back into ordinary runs, identical to unsharded ones.
 
@@ -82,10 +83,54 @@ class Run:
 # Shards per run: about four folds per shard, so a 4-core runner fits a shard in one round.
 # NUTS and the nested check run one fold per shard on one core (their folds are long and
 # sequential inside; see models/nuts.py and models/nested_check.py).
-def plan(stages: list[str], seeds: list[int], experiment_seeds: list[int]) -> list[Run]:
-    """Return the runs of the selected stages (as in scripts/phase4_runs.sh)."""
+# Phase 5 (scripts/phase5_runs.sh): the base screen on nucleus k-fold, then the final models
+# on element-out and experiment-out. The residual networks are small (2 x 64), so a run fits
+# on one runner; the ensemble-stacked residual needs the exported Phase 4 predictions
+# (`nnxs export-base`), so it is planned only when those are available (with_ensemble_base).
+P5_SCREEN = (
+    "residual_talys_global",
+    "residual_analytic",
+    "residual_gbt",
+    "residual_ensemble",
+    "parametric_smlo",
+    "ablations/residual_talys_global_core",
+    "ablations/residual_talys_global_ncp",
+    "ablations/residual_talys_global_nopen",
+    "ablations/residual_talys_global_lam1",
+    "ablations/residual_talys_global_lam01",
+    "ablations/residual_talys_global_beta05",
+)
+P5_FINAL_DEFAULT = ("residual_talys_global", "parametric_smlo")
+
+
+def plan(  # noqa: C901 - one branch per stage
+    stages: list[str],
+    seeds: list[int],
+    experiment_seeds: list[int],
+    *,
+    p5_models: tuple[str, ...] = P5_FINAL_DEFAULT,
+    with_ensemble_base: bool = True,
+) -> list[Run]:
+    """Return the runs of the selected stages (scripts/phase4_runs.sh, scripts/phase5_runs.sh)."""
     runs: list[Run] = []
+
+    def p5(names: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(n for n in names if with_ensemble_base or n != "residual_ensemble")
+
     for stage in stages:
+        if stage == "p5_screen":
+            runs += [Run(stage, n, "nucleus_kfold", s, 1, 0) for n in p5(P5_SCREEN) for s in seeds]
+            continue
+        if stage == "p5_element":
+            runs += [Run(stage, n, "element_out", s, 2, 0) for n in p5(p5_models) for s in seeds]
+            continue
+        if stage == "p5_experiment":
+            runs += [
+                Run(stage, n, "experiment_out", s, 3, 0)
+                for n in p5(p5_models)
+                for s in experiment_seeds
+            ]
+            continue
         if stage == "no_re":
             runs += [
                 Run(stage, "ablations/bbnn_ensemble_no_re", "nucleus_kfold", s, 2, 0)
@@ -110,7 +155,7 @@ def plan(stages: list[str], seeds: list[int], experiment_seeds: list[int]) -> li
             runs.append(Run(stage, "bnn_nuts", "nucleus_kfold", 1, 5, 1))
         elif stage == "nested":
             runs.append(Run(stage, "bbnn_ensemble_nested", "nucleus_kfold", 1, 5, 1))
-        elif stage != "predict":  # predict is one unsharded job
+        elif stage not in {"predict", "p5_predict"}:  # one unsharded job each
             msg = f"unknown stage {stage!r}"
             raise SystemExit(msg)
     return runs
@@ -122,6 +167,8 @@ TRIAL_PARAMS = {
     "bbnn_ensemble_nested": {"hidden": [16], "max_epochs": 5, "patience": 2, "n_members": 2},
     "bbnn_mcdropout": {"hidden": [16], "max_epochs": 5, "patience": 2, "n_samples": 5},
     "bbnn_laplace": {"hidden": [16], "max_epochs": 5, "patience": 2},
+    "residual_ensemble": {"hidden": [8], "max_epochs": 5, "patience": 2, "n_members": 2},
+    "parametric_ensemble": {"hidden": [8], "max_epochs": 5, "patience": 2, "n_members": 2},
     "bnn_nuts": {
         "hidden": [4],
         "num_chains": 2,
@@ -158,6 +205,7 @@ def write_trial_configs() -> None:
         "bbnn_laplace",
         "bnn_nuts",
         "ablations/bbnn_ensemble_no_re",
+        *P5_SCREEN,
     ]
     for name in sources:
         with (ROOT / "configs" / f"{name}.toml").open("rb") as fh:
@@ -201,6 +249,7 @@ def cmd_matrix(args: argparse.Namespace) -> None:
     seeds = [1] if args.mode == "trial" else _ints(args.seeds)
     exp_seeds = [1] if args.mode == "trial" else _ints(args.experiment_seeds)
     stages = [s.strip() for s in args.stages.split(",") if s.strip()]
+    models = tuple(m.strip() for m in args.p5_models.split(",") if m.strip())
     include = [
         {
             "id": f"{run.key}-{i}of{run.shards}",
@@ -210,7 +259,9 @@ def cmd_matrix(args: argparse.Namespace) -> None:
             "shard": f"{i}/{run.shards}",
             "jobs": run.jobs_per_shard,
         }
-        for run in plan(stages, seeds, exp_seeds)
+        for run in plan(
+            stages, seeds, exp_seeds, p5_models=models, with_ensemble_base=args.ensemble_base
+        )
         for i in range(run.shards)
     ]
     if len(include) > MAX_MATRIX:
@@ -233,7 +284,10 @@ def cmd_run_local(args: argparse.Namespace) -> None:
     exp_seeds = [1] if args.mode == "trial" else _ints(args.experiment_seeds)
     stages = [s.strip() for s in args.stages.split(",") if s.strip()]
     shards_dir = Path(args.work) / "shards"
-    for run in plan(stages, seeds, exp_seeds):
+    models = tuple(m.strip() for m in args.p5_models.split(",") if m.strip())
+    for run in plan(
+        stages, seeds, exp_seeds, p5_models=models, with_ensemble_base=args.ensemble_base
+    ):
         n_shards = 1 if args.single_shard else run.shards
         for i in range(n_shards):
             _nnxs(
@@ -250,7 +304,19 @@ def cmd_run_local(args: argparse.Namespace) -> None:
                 "--runs",
                 str(shards_dir),
             )
-    _nnxs("merge-shards", str(shards_dir), "--runs", args.runs)
+    if any(shards_dir.glob("*/")):
+        _nnxs("merge-shards", str(shards_dir), "--runs", args.runs)
+    if "p5_predict" in stages:
+        _nnxs(
+            "predict",
+            config_path(models[0], args.mode),
+            "--seeds",
+            ",".join(map(str, seeds)),
+            "--jobs",
+            str(args.jobs),
+            "--out",
+            str(Path(args.work) / "predictions"),
+        )
     if "predict" in stages:
         _nnxs(
             "predict",
@@ -421,7 +487,10 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    stages_help = "comma-separated: no_re,kfold,element,experiment,compare,nuts,nested,predict"
+    stages_help = (
+        "comma-separated: no_re,kfold,element,experiment,compare,nuts,nested,predict (Phase 4); "
+        "p5_screen,p5_element,p5_experiment,p5_predict (Phase 5)"
+    )
     for name in ("matrix", "run-local"):
         p = sub.add_parser(name)
         p.add_argument("--mode", choices=("trial", "full"), default="trial")
@@ -430,6 +499,17 @@ def main() -> None:
         )
         p.add_argument("--seeds", default="1,2,3,4,5", help="seeds (full mode)")
         p.add_argument("--experiment-seeds", default="1", help="experiment-out seeds (full)")
+        p.add_argument(
+            "--p5-models",
+            default=",".join(P5_FINAL_DEFAULT),
+            help="Phase 5 configs for p5_element / p5_experiment / p5_predict (first predicts)",
+        )
+        p.add_argument(
+            "--ensemble-base",
+            action=argparse.BooleanOptionalAction,
+            default=True,
+            help="plan residual_ensemble (needs the exported Phase 4 predictions)",
+        )
         if name == "run-local":
             p.add_argument("--jobs", type=int, default=4, help="folds in parallel per shard")
             p.add_argument("--work", default="ci-out", help="shard and prediction directory")

@@ -32,6 +32,12 @@ nucleus of each point. Nuclei are the units throughout, as in the point metrics:
   (Angelopoulos & Bates, arXiv:2107.07511, finite-sample quantile), and then at least a
   fraction 1 - alpha of its points lie within q sd. This is stronger (and more
   conservative) than marginal point coverage.
+* **quantile recalibration** (Kuleshov, Fenner & Ermon, ICML 2018): the predicted CDF
+  Phi(z) is mapped through the empirical CDF of the calibration z (nucleus-balanced). With
+  one global map this amounts to replacing the Gaussian interval +-z_level by the
+  empirical quantiles [q_((1-L)/2), q_((1+L)/2)] of the calibration z: it corrects a
+  *shape* mismatch (e.g. residuals more peaked and heavier-tailed than a Gaussian), which no
+  single variance factor can (plan 4.3, Phase 4 calibration result).
 """
 
 import math
@@ -129,3 +135,25 @@ def conformal_scale(scores: npt.ArrayLike, alpha: float) -> float:
     s = np.sort(np.asarray(scores, dtype=np.float64))
     k = math.ceil((len(s) + 1) * (1 - alpha))
     return float(s[k - 1]) if k <= len(s) else math.inf
+
+
+def weighted_quantile(values: npt.ArrayLike, weights: npt.ArrayLike, q: float) -> float:
+    """Quantile of a weighted sample (inverse of the weighted empirical CDF, lower value)."""
+    v = np.asarray(values, dtype=np.float64)
+    w = np.asarray(weights, dtype=np.float64)
+    order = np.argsort(v)
+    cum = np.cumsum(w[order]) / np.sum(w)
+    i = int(np.searchsorted(cum, q, side="left"))
+    return float(v[order][min(i, len(v) - 1)])
+
+
+def quantile_interval(
+    nuclei: npt.ArrayLike, z: npt.ArrayLike, level: float
+) -> tuple[float, float]:
+    """Central ``level`` interval of z from its nucleus-balanced empirical distribution."""
+    keys = np.asarray(nuclei)
+    _, inverse, counts = np.unique(keys, return_inverse=True, return_counts=True)
+    weights = 1.0 / counts[inverse]
+    lo = weighted_quantile(z, weights, (1 - level) / 2)
+    hi = weighted_quantile(z, weights, (1 + level) / 2)
+    return lo, hi

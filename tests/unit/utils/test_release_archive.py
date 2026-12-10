@@ -44,7 +44,7 @@ def repo(tmp_path: Path) -> Path:
         "data/raw/ripl4/masses.dat",
         "data/processed/points.parquet",
         "data/danish_thoughts.md",  # personal notes: never
-        "docs/thesis.pdf",  # never
+        "docs/sources/thesis.pdf",  # never
         "talys_runs/global/Sm-149/talys.out",
         "talys_runs/global/Sm-149/__pycache__/x.pyc",  # cache: never
         "runs/20261208T000000Z_bbnn_core_s1/predictions.parquet",
@@ -85,7 +85,7 @@ def test_archive_restores_exactly_and_lists_every_file(repo: Path, tmp_path: Pat
         manifest = archive.read(MANIFEST_NAME).decode().splitlines()[1:]
         info = json.loads(archive.read(INFO_NAME))
         archive.extractall(tmp_path / "restored")
-    assert "docs/thesis.pdf" not in names
+    assert "docs/sources/thesis.pdf" not in names
     assert "data/danish_thoughts.md" not in names
     assert not any(n.startswith("talys_inputs/") for n in names)  # legacy is opt-in
     listed = {line.split("\t")[0]: line.split("\t")[3] for line in manifest}

@@ -31,6 +31,8 @@ Commands:
 * ``select-params`` turn a nested-tuning run into a fixed configuration
 * ``report``        compare runs (seeds, paired tests) into a Markdown report
 * ``uq-report``     Phase 4 calibration report (reports/uq_calibration.md) from runs/
+* ``export-base``   export the Phase 4 ensemble's predictions as a Phase 5 base
+* ``phase5-report`` Phase 5 model comparison and LD study (reports/model_comparison.md)
 * ``predict``       predict sigma(gamma,n) on an energy grid with trained models
 * ``misc``          run the exploration scratchpad
 
@@ -258,6 +260,20 @@ def _parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one flat list of su
     uq = sub.add_parser("uq-report", parents=common, help="Phase 4 calibration report")
     uq.add_argument("--runs", type=Path, default=Path("runs"), help="runs directory")
     uq.add_argument("--out", type=Path, default=Path("reports/uq_calibration.md"))
+    export = sub.add_parser(
+        "export-base", parents=common, help="export an ensemble's predictions as a Phase 5 base"
+    )
+    export.add_argument("--runs", type=Path, default=Path("runs"), help="runs directory")
+    export.add_argument("--name", default="bbnn_ensemble", help="run name (default bbnn_ensemble)")
+    export.add_argument(
+        "--out", type=Path, default=Path("data/processed/phase5/bbnn_ensemble_base.parquet")
+    )
+    p5 = sub.add_parser(
+        "phase5-report", parents=common, help="Phase 5 model comparison and LD-model study"
+    )
+    p5.add_argument("--runs", type=Path, default=Path("runs"), help="runs directory")
+    p5.add_argument("--out", type=Path, default=Path("reports/model_comparison.md"))
+    p5.add_argument("--n-boot", type=int, default=10_000, help="bootstrap resamples")
     predict = sub.add_parser(
         "predict", parents=common, help="predict on an energy grid (final models, plan 3.2)"
     )
@@ -344,7 +360,7 @@ def _run_talys(args: argparse.Namespace) -> None:
         )
 
 
-def _run_models(args: argparse.Namespace) -> None:
+def _run_models(args: argparse.Namespace) -> None:  # noqa: C901 - one branch per command
     """Run a modelling command (normalisation-check ... predict)."""
     from nn_nuclear_xs import pipeline  # noqa: PLC0415
     from nn_nuclear_xs.models.training import evaluate, train_from_file  # noqa: PLC0415
@@ -383,6 +399,24 @@ def _run_models(args: argparse.Namespace) -> None:
 
         with log_stage("uq-report"):
             write_uq_report(args.runs, args.out)
+    elif args.command == "export-base":
+        from nn_nuclear_xs.evaluation.report import RunIndex  # noqa: PLC0415
+        from nn_nuclear_xs.models.residual import export_base_predictions  # noqa: PLC0415
+
+        index = RunIndex.scan(args.runs)
+        runs = {
+            (scheme, seed): path
+            for (name, scheme), by_seed in index.runs.items()
+            if name == args.name
+            for seed, path in by_seed.items()
+        }
+        with log_stage("export-base"):
+            export_base_predictions(runs, args.out)
+    elif args.command == "phase5-report":
+        from nn_nuclear_xs.evaluation.phase5_report import write_phase5_report  # noqa: PLC0415
+
+        with log_stage("phase5-report"):
+            write_phase5_report(args.runs, args.out, n_boot=args.n_boot)
     elif args.command == "predict":
         from nn_nuclear_xs.models.predict import predict_from_file  # noqa: PLC0415
 
@@ -409,6 +443,8 @@ _DISPATCH = {
             "select-params",
             "report",
             "uq-report",
+            "export-base",
+            "phase5-report",
             "predict",
         ),
         _run_models,

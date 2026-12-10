@@ -77,12 +77,59 @@ class FeatureSet:
     complete: bool = True
 
 
+# Phase 5.1 residual model (plan 5.1): a deliberately small set, so the correction of the
+# base is smooth: open-channel energies, A and Z, the deformation, the SMLO-systematics GDR
+# parameters (energies, widths, peak cross sections) and the point-wise level densities
+RESIDUAL_FEATURES: tuple[str, ...] = (
+    "energy_mev",
+    "e_minus_sn",
+    "e_minus_s2n",
+    "target_a",
+    "target_z",
+    "target_beta2_deflib",
+    "target_gdr_e1",
+    "target_gdr_w1",
+    "target_gdr_sig1",
+    "target_gdr_e2",
+    "target_gdr_w2",
+    "target_gdr_sig2",
+    "target_log10_rho_e",
+    "residual_log10_rho_u",
+    "residual_log10_n_u",
+)
+
+# Phase 5.2 parametric model: nucleus-level inputs only (the energy dependence comes from
+# the SMLO line shape and the TALYS neutron branching)
+PARAMETRIC_FEATURES: tuple[str, ...] = (
+    "target_a",
+    "target_z",
+    "target_z_odd",
+    "target_n_odd",
+    "target_s_n",
+    "target_s_2n",
+    "target_beta2_deflib",
+    "target_beta2_frdm",
+    "target_beta4_frdm",
+    "target_emic_frdm",
+    "target_gdr_e1",
+    "target_gdr_w1",
+    "target_gdr_sig1",
+    "target_gdr_e2",
+    "target_gdr_w2",
+    "target_gdr_sig2",
+    "target_ld_log10_rho_sn",
+    "target_ld_log10_rho_u5",
+)
+
+
 def _feature_sets() -> dict[str, FeatureSet]:
     core = tuple(c for c in feature_columns() if c != "sigma_abs_d1m")
     micro = POINT_FEATURE_GROUPS["sigma_abs_micro"].columns
     fitted = tuple(c for c in feature_columns(include_fitted_ld=True) if c not in core + micro)
     sets = [
         FeatureSet("core", core),
+        FeatureSet("residual", RESIDUAL_FEATURES),
+        FeatureSet("parametric", PARAMETRIC_FEATURES),
         FeatureSet("core+micro", core + micro),
         FeatureSet("core+fitted_ld", core + fitted, complete=False),
         FeatureSet("leaky_expgdr", (*core, LEAKY_COLUMN), leaky=True),

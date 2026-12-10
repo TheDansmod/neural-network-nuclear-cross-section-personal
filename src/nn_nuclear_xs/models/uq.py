@@ -253,6 +253,7 @@ class _Tensors:
     w: torch.Tensor
     noise_var: torch.Tensor
     tau: torch.Tensor
+    aux: torch.Tensor | None = None  # per-point extra input of a subclass (e.g. a base sigma)
 
 
 class HeteroscedasticBBNN:
@@ -285,9 +286,26 @@ class HeteroscedasticBBNN:
             w=t(weight),
             noise_var=t(self.measurement.noise_variance(frame)),
             tau=t(self.measurement.tau(frame)),
+            aux=self._aux_tensor(frame),
         )
 
-    def _outputs(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    def _n_outputs(self) -> int:
+        """Network outputs: mu and the model-error sd (subclasses may need more)."""
+        return 2
+
+    def _aux_tensor(self, frame: pd.DataFrame) -> torch.Tensor | None:  # noqa: ARG002 - hook
+        """Per-point auxiliary input of a subclass (none here; see models.residual)."""
+        return None
+
+    def _penalty(self, data: _Tensors) -> torch.Tensor | float:  # noqa: ARG002 - hook
+        """Extra training penalty of a subclass, computed after ``_outputs`` (none here)."""
+        return 0.0
+
+    def _outputs(
+        self,
+        x: torch.Tensor,
+        aux: torch.Tensor | None = None,  # noqa: ARG002 - used by subclasses
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         assert self.network is not None  # noqa: S101 - internal invariant
         h = self.network(x)
         mu = OUTPUT_SCALE_MB * nn.functional.softplus(h[:, 0])
@@ -297,21 +315,21 @@ class HeteroscedasticBBNN:
     def _training_loss(
         self, data: _Tensors, codes: torch.Tensor, prior_w: torch.Tensor, prior_tau: torch.Tensor
     ) -> torch.Tensor:
-        mu, sd = self._outputs(data.x)
+        mu, sd = self._outputs(data.x, data.aux)
         var = data.noise_var + sd**2
         mean = mu * torch.exp(self.log_c[codes]) if self.log_c is not None else mu
         nll = gaussian_nll(data.y, mean, var)
         if self.params.beta_nll > 0:
             factor = var.detach() ** self.params.beta_nll
             nll = nll * factor / (torch.sum(data.w * factor) / torch.sum(data.w))
-        loss = torch.sum(data.w * nll) / torch.sum(data.w)
+        loss = torch.sum(data.w * nll) / torch.sum(data.w) + self._penalty(data)
         if self.log_c is not None:
             prior = torch.sum(prior_w * self.log_c**2 / (2 * prior_tau**2))
             loss = loss + prior / torch.sum(data.w)
         return loss
 
     def _validation_nll(self, data: _Tensors) -> float:
-        mu, sd = self._outputs(data.x)
+        mu, sd = self._outputs(data.x, data.aux)
         var = data.noise_var + sd**2 + (data.tau * mu) ** 2
         nll = gaussian_nll(data.y, mu, var)
         return float(torch.sum(data.w * nll) / torch.sum(data.w))
@@ -351,7 +369,7 @@ class HeteroscedasticBBNN:
         data = self._tensors(fit_frame, multiplicity)
         val = self._tensors(table.frame.iloc[validation_rows], None)
         self.network = make_mlp(
-            data.x.shape[1], list(p.hidden), p.activation, p.dropout, n_outputs=2
+            data.x.shape[1], list(p.hidden), p.activation, p.dropout, n_outputs=self._n_outputs()
         ).to(data.x.device)
         groups: list[dict[str, Any]] = [
             {"params": list(self.network.parameters()), "weight_decay": p.weight_decay}
@@ -420,7 +438,7 @@ class HeteroscedasticBBNN:
         )
         self.network.eval()
         with torch.no_grad():
-            mu_t, sd_t = self._outputs(x)
+            mu_t, sd_t = self._outputs(x, self._aux_tensor(frame))
         below = frame["energy_mev"].to_numpy() < frame["target_s_n"].to_numpy()
         mu = np.where(below, 0.0, mu_t.cpu().numpy().astype(np.float64))
         sd = np.where(below, 0.0, sd_t.cpu().numpy().astype(np.float64))
@@ -532,6 +550,9 @@ def out_of_bag_mixture(
 class DeepEnsemble:
     """M heteroscedastic BB-NNs on bootstrap resamples of the nuclei (Model protocol)."""
 
+    # the member type; models.residual swaps in a network that corrects a base prediction
+    member_class: type[HeteroscedasticBBNN] = HeteroscedasticBBNN
+
     def __init__(self, params: UQParams, columns: tuple[str, ...]) -> None:
         """Remember the hyper-parameters; members are created by :meth:`fit`."""
         self.params = params
@@ -557,7 +578,7 @@ class DeepEnsemble:
             split = member_rows(
                 table.frame["nucleus"], rows, seed, bootstrap=self.params.bootstrap
             )
-            member = HeteroscedasticBBNN(replace(self.params, seed=seed), self.columns)
+            member = self.member_class(replace(self.params, seed=seed), self.columns)
             member.fit(table, split.fit_rows, split.validation_rows, split.multiplicity)
             self.members.append(member)
             self.member_info.append(

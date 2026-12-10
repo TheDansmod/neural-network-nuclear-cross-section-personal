@@ -1,0 +1,48 @@
+# Ablation of residual_talys_global: the full core feature set (plan 5.1)
+name = "residual_talys_global_core"
+seed = 1
+
+[data]
+feature_set = "core"
+point_filter = "all"
+allow_leaky = false
+fold_normalisation = true  # required: the fold tables carry norm_dataset_rel_unc
+z_min = 0
+z_max = 200
+train_filter = ""
+train_on_raw = false
+
+[split]
+scheme = "nucleus_kfold"
+k = 5
+
+[model]
+kind = "residual_ensemble"
+
+[model.params]
+hidden = [64, 64]
+activation = "silu"
+dropout = 0.05
+learning_rate = 0.003
+weight_decay = 0.0001
+abs_floor_mb = 0.5
+beta_nll = 0.0
+random_effect = true
+tau_reference = 0.05  # as Phase 4 (references.md, Phase 4)
+tau_unnormalised = 0.15
+max_epochs = 2000
+patience = 100
+n_members = 10
+bootstrap = true
+base = "talys:global"
+residual_penalty = 1.0  # Gaussian prior on g at the data (module doc)
+ncp_weight = 0.0
+ncp_noise = 1.0
+max_log_correction = 4.0
+base_floor_mb = 0.1
+stack_k = 5
+
+[evaluation]
+n_boot = 10000
+min_significance = 2.0
+plots = true

@@ -1,0 +1,79 @@
+# The Phase 5 comparison tables (plan 5 V&V gate): every metric, window and scheme, paired
+# against TALYS global (the gate's reference). The selection, gate, calibration and LD study are
+# in reports/model_comparison.md (uv run nnxs phase5-report).
+# Run: uv run nnxs report configs/reports/model_comparison.toml
+title = "Phase 5: all models on held-out nuclei (tables)"
+out = "reports/model_comparison_tables.md"
+reference = "talys_global"
+metrics = ["ln_rms", "chi2_per_point", "ln_bias"]
+n_boot = 10000
+preamble = """
+Held-out nuclei only. Medians over nuclei of the seed-averaged per-nucleus metric with 95 %
+bootstrap intervals; Δ vs `talys_global` = mean per-nucleus difference with its interval and
+Wilcoxon p (negative ln_rms Δ = better than TALYS). Residual models: base × exp(g), the Phase 4
+likelihood and ensemble (models/residual.py); parametric: SMLO offsets × TALYS P_n
+(models/parametric.py).
+"""
+
+[[section]]
+title = "Nucleus 5-fold"
+scheme = "nucleus_kfold"
+models = [
+    "talys_global",
+    "residual_talys_global",
+    "residual_analytic",
+    "residual_gbt",
+    "residual_ensemble",
+    "parametric_smlo",
+    "bbnn_ensemble",
+    "gbt_core",
+    "bbnn_core",
+    "analytic_global",
+]
+
+[[section]]
+title = "Element-out"
+scheme = "element_out"
+notes = "Only lanthanide nuclei are held out (39 measured lanthanides)."
+models = [
+    "talys_global",
+    "residual_talys_global",
+    "residual_analytic",
+    "residual_gbt",
+    "residual_ensemble",
+    "parametric_smlo",
+    "bbnn_ensemble",
+    "gbt_core",
+    "bbnn_core",
+    "analytic_global",
+]
+
+[[section]]
+title = "Experiment-out"
+scheme = "experiment_out"
+models = [
+    "talys_global",
+    "residual_talys_global",
+    "residual_analytic",
+    "residual_gbt",
+    "residual_ensemble",
+    "parametric_smlo",
+    "bbnn_ensemble",
+    "gbt_core",
+    "bbnn_core",
+    "analytic_global",
+]
+
+[[section]]
+title = "Residual ablations (nucleus 5-fold)"
+scheme = "nucleus_kfold"
+reference = "residual_talys_global"
+models = [
+    "residual_talys_global",
+    "residual_talys_global_core",
+    "residual_talys_global_ncp",
+    "residual_talys_global_nopen",
+    "residual_talys_global_lam1",
+    "residual_talys_global_lam01",
+    "residual_talys_global_beta05",
+]
