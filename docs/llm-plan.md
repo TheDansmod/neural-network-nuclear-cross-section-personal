@@ -51,7 +51,7 @@ measured nuclei dominate.
 | **3** | Black-box NN (BB-NN), corrected thesis approach | 1, 2 | **done 2026-12-09** (gate passed; commit by the user): §3.4–3.5, `reports/bbnn_cv.md`, README "Phase 3" |
 | **4** | Uncertainty quantification (ensembles; BNN as a controlled comparison) | 3 | **done 2026-12-09** (§4.4) |
 | **5** | Recommended approach: TALYS-residual model, parametric model, LD-model study | 1–4 | **done 2026-12-10** (§5.5, gate passed) |
-| **5C** | Close-out of the project: the planned tests not yet run, open loose ends, noise floor | 5 | open (Part I) |
+| **5C** | Close-out of the project: the planned tests not yet run, open loose ends, noise floor | 5 | **done 2026-12-10** (§5C.9; two CI ensemble runs open) |
 | **6** | Clean-up, tightening, final verification: completes the thesis work | 5C | open (Part I) |
 | **7** | Exploration: tests that decide the direction after the thesis | 5C (C2) | open (Part II) |
 
@@ -1661,7 +1661,7 @@ half of the peak headroom and a sixth of the threshold headroom; above S₂ₙ t
 already at the data's own disagreement. Caveats: √2 assumes independent, equal errors
 (same-laboratory pairs are correlated, so the floor may be lower); only nuclei with several
 data sets enter; the floor is an estimate, not a bound. Command:
-`uv run python scripts/noise_floor_estimate.py` (to become `evaluation/noise_floor.py` with a test, C1).
+first estimate with an inline script, now superseded by `evaluation/noise_floor.py` (C1; section 8 of `reports/model_comparison.md`).
 
 | Item | What closes it | Agent time | Compute (local / CI) | Search |
 |---|---|---|---|---|
@@ -1682,6 +1682,46 @@ C7 (CI jobs can run in parallel with C1–C6) → C8.
 **Gate (5C):** every item closed with its stated evidence or recorded as open with a reason;
 the discrepancy register and the report's "remaining work" chapter list nothing that was
 planned but not run.
+
+
+### 5C.9 Close-out results (2026-12-10)
+
+Numbers: section 8 of `reports/model_comparison.md` (`evaluation/noise_floor.py`) and the
+commands named per item; report §"Close-out" in chapter 10.
+
+- **C1 (closed).** `evaluation/noise_floor.py` + `tests/unit/models/test_noise_floor.py`; section 8
+  of the Phase 5 report. Pair floor W1 0.275 [0.237, 0.315], W2 0.152, W3 0.159 [0.135, 0.203],
+  W4 0.63 (one set ≈ 0.19 / 0.11 / 0.11 / 0.45). Residual − oracle: W1 +0.079 [+0.021, +0.144],
+  W3 −0.028 [−0.057, −0.001]. LCS–LCS pairs: 0.117 (W1, 13 nuclei), 0.075 (W3, 4 nuclei).
+  **LCS-only scoring (new):** residual vs TALYS W1 −0.026 [−0.079, +0.008], W3 −0.019 [−0.033,
+  −0.004]; ensemble vs TALYS W1 **+0.102 [+0.042, +0.172]**, W2 +0.033 [+0.008, +0.061]: the black
+  box is worse than physics at threshold on modern data.
+- **C2 (closed, reading: physics).** (a) Held-out median ln(data/TALYS) by E − S₂ₙ (0–2, 2–4,
+  4–8, 8–20 MeV): sorting-free (LCS + activation, 10 nuclei) 0.05, 0.65, 1.13, 2.54;
+  positron-annihilation (59 nuclei) 0.11, 0.48, 1.13, 2.20. (b) `configs/ablations/
+  residual_talys_global_w4free.toml` (train filter `w4_sorting_free`): C2B_RESULT. (γ,xn) target:
+  not built; the Phase 3 D19 diagnosis (TALYS reproduces (γ,xn), 20–35 % high in (γ,2n)) and (a)
+  answer it; the joint model is Phase 7 X2.
+- **C3 (closed, one nucleus).** ¹⁶⁹Tm SLEGS 2026 (vendored); held-out k-fold predictions on 14
+  points: W1 TALYS 0.415 / residual 0.471 / ensemble 0.296; W3 0.229 / 0.165 / 0.177. ¹⁴¹Pr
+  (A&A 2026) not fetchable (HTTP 403): open, needs a manual download.
+- **C4 (closed).** Regression of per-nucleus held-out residuals on A, |β₂|, d_N (standardised):
+  W1 TALYS offset +0.107, d_N term −0.090 [−0.160, −0.023], still −0.074 after the correction;
+  W3 A +0.043 and d_N +0.044 for TALYS, n.s. after the correction.
+- **C5 (closed).** W2 loss +0.008 from 5 near-magic nuclei (Nd-142, Sm-144, Mo-92, I-127,
+  Sm-148); +0.002 without them; same cause as C4; no window-aware variant needed.
+- **C6 (closed).** Raw pairs at W3: Livermore ln −0.21 vs LCS (8 nuclei), Saclay +0.10 vs
+  Livermore; at W1 Saclay +0.24 vs Livermore. Group factors Saclay ×0.917, Livermore ×1.037;
+  residual-model c_d medians within ±0.03 per facility. Agrees with SLEGS ²⁰⁹Bi, Berman & Fultz,
+  Gheorghe 2026 at the peak; scales are energy-dependent.
+- **C7.** D8 resolved (TALYS exclusive-channel imbalance, `binary.f90:318`, `channels.f90` §9;
+  median +0.17 %, max 1.1 %). ln σ₁ offset explained (experimental S₁/S median 0.53 vs 1/3).
+  Smoothness check uses prediction/TALYS ratios (`predict.talys_reference_integrals`, tests);
+  C7_PRED. ldmodel 8: still rejected upstream (2026-12-09). Residual/parametric experiment-out
+  seeds 2–5: C7_EXP. PIBNN paper read. **Open (CI):** `no_re_element` and ensemble
+  experiment-out seeds 2–5 (`scripts/ci_phase4.py`, stage added).
+- **C8 (closed).** Report v0.3 (chapter 10 close-out, outlook, front matter), README, this plan;
+  `docs/references.md` "Phase 5C close-out" table. 337 unit tests, ruff, ty clean.
 
 ---
 

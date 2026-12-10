@@ -152,6 +152,23 @@ def _no_flagged(p: pd.DataFrame) -> pd.Series:
     return ~p["flag_subthreshold_signal"].astype(bool) & ~p["flag_nonpositive"].astype(bool)
 
 
+def sorting_free(p: pd.DataFrame) -> pd.Series:
+    """Points whose (gamma,n) does not rest on neutron-multiplicity sorting (plan 5C, C2).
+
+    Laser-Compton data (flat-efficiency detectors with direct multiplicity counting checked
+    against LCS beams) and activation measurements (the residual nucleus is counted, not the
+    neutrons: EXFOR method ACTIV or GSPEC). Positron-annihilation (Livermore, Saclay) and the
+    other neutron-counting measurements are not.
+    """
+    method = p["method"].astype(str)
+    return (p["source_class"] == "LCS") | method.str.contains("ACTIV|GSPEC", regex=True)
+
+
+def _w4_sorting_free(p: pd.DataFrame) -> pd.Series:
+    """Keep every point below S_2n, and only sorting-free points above it."""
+    return (p["window"] != "W4_above_s2n") | sorting_free(p)
+
+
 # the ten nuclei of the thesis's EGSM network (origin/main:Datasets/Training/
 # Enhanced_Superfluid(EGSM).csv): La-139, Ce-142, Nd-143..146, Sm-148, 149, 150, 152
 THESIS_NUCLEI: frozenset[tuple[int, int]] = frozenset(
@@ -188,6 +205,7 @@ POINT_FILTERS: dict[str, Callable[[pd.DataFrame], pd.Series]] = {
     ),
     "thesis_nuclei": _thesis_nuclei,
     "fitted_ld_covered": _fitted_ld_covered,
+    "w4_sorting_free": _w4_sorting_free,
 }
 
 # --------------------------------------------------------------------------------------

@@ -1004,6 +1004,25 @@ chapter 10 of `docs/report/` (local).
   temperature + Fermi gas) at threshold; consistent with RIPL-3, the IAEA 2025 assessment and
   Oslo-data comparisons. Above S₂ₙ the ranking is confounded by D19.
 
+## Phase 5C: close-out (results, 2026-12-10)
+
+Report: section 8 of `reports/model_comparison.md` (`evaluation/noise_floor.py`); plan §5C.9;
+PDF record chapter 10 "Close-out".
+
+- **Why the gain over TALYS is small:** two measurements of the same nucleus disagree by about
+  as much as TALYS disagrees with the data (ln-RMS 0.28 at threshold, 0.16 at the peak), so on
+  the full data set little room is left. Modern laser-Compton data agree with each other far
+  better (0.12, 0.08).
+- **On modern data only**, the Phase 4 black-box ensemble is significantly *worse* than TALYS at
+  threshold (+0.10); the physics-anchored model is not, and is better at the peak.
+- **Above S₂ₙ** TALYS's deficit is as large in sorting-free data as in the
+  positron-annihilation data: mainly a TALYS deficit in sharing strength between one and two
+  neutrons, not a data artefact.
+- The learned correction captures TALYS's mass- and deformation-dependent error at the peak,
+  but not a shell-closure dependence at threshold, where the remaining room is.
+- Loose ends closed: D8 (TALYS's own channel bookkeeping, ≤ 1.1 %), the GDR σ₁ offset, the
+  isotopic-smoothness check, a first prospective test on new ¹⁶⁹Tm data (one nucleus).
+
 ## Phase 5 runs: local or on GitHub Actions
 
 Same three routes as Phase 4: `scripts/phase5_runs.sh base screen element experiment predict

@@ -103,7 +103,7 @@ P5_SCREEN = (
 P5_FINAL_DEFAULT = ("residual_talys_global", "parametric_smlo")
 
 
-def plan(  # noqa: C901 - one branch per stage
+def plan(  # noqa: C901, PLR0912 - one branch per stage
     stages: list[str],
     seeds: list[int],
     experiment_seeds: list[int],
@@ -135,6 +135,10 @@ def plan(  # noqa: C901 - one branch per stage
             runs += [
                 Run(stage, "ablations/bbnn_ensemble_no_re", "nucleus_kfold", s, 2, 0)
                 for s in seeds
+            ]
+        elif stage == "no_re_element":  # Phase 5C, C7: no-random-effect ensemble, element-out
+            runs += [
+                Run(stage, "ablations/bbnn_ensemble_no_re", "element_out", s, 4, 0) for s in seeds
             ]
         elif stage == "kfold":
             runs += [Run(stage, "bbnn_ensemble", "nucleus_kfold", s, 2, 0) for s in seeds]
@@ -488,7 +492,8 @@ def main() -> None:
     )
     sub = parser.add_subparsers(dest="command", required=True)
     stages_help = (
-        "comma-separated: no_re,kfold,element,experiment,compare,nuts,nested,predict (Phase 4); "
+        "comma-separated: no_re,no_re_element,kfold,element,experiment,compare,nuts,nested,"
+        "predict (Phase 4); "
         "p5_screen,p5_element,p5_experiment,p5_predict (Phase 5)"
     )
     for name in ("matrix", "run-local"):
