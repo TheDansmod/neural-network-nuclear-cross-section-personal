@@ -2,7 +2,7 @@
 
 Predicting the photoneutron cross section σ(γ,n) of lanthanides, with calibrated uncertainties,
 and comparing it honestly with the TALYS reaction code on nuclei the models have not seen. The
-sections after "Setup and Running" are a dated log of the work (Data phase, Phases 0–5C); the
+sections after "Setup and Running" are a dated log of the work (Data phase, Phases 0–6); the
 full record is the LaTeX report in `docs/report/` (local), the plan is `docs/llm-plan.md` and
 every source and check is in `docs/references.md`.
 
@@ -138,6 +138,8 @@ command exits with status 1.
     effects at import), `logging_helpers.py` (`log_stage`, table summaries),
     `seeding.py` (reproducible random state for random/NumPy/PyTorch).
 - **tests/**: `unit/` (no network, no data needed) and `integration/` (built data).
+- **reports/**: the generated result tables (Markdown + CSV) and plots. How to read every file,
+  column and model name: `reports/README.md`.
 - **data/**: git-ignored except `sources.lock.json` and `vendored/` (see Data Provenance).
   - `raw/`: fetched, immutable. `interim/`: parsed tables. `processed/`: model-ready
     tables, `manifest.json` (config, code revision, source checksums, counts) and
@@ -840,10 +842,11 @@ Done:
 - §6.4 items 1, 2 (the evaluated library is deliberately excluded, see Data Provenance)
   and 4
 
-Open, for the deep-learning phase:
-- the models, grouped CV, baselines and ablations (§4.1, §4.4, §6.4 items 5–6)
-- deciding how to use the flags and the BREMS data (as a separate group, or weighted)
-- running TALYS (decks are ready).
+Done later (this list was written before the modelling phases):
+- the models, grouped CV, baselines and ablations (§4.1, §4.4, §6.4 items 5–6): Phases 2–5
+- the flags and the BREMS data: BREMS kept and weighted like other data sets (see "Known
+  limitations"); flagged data tested as an ablation in Phase 3
+- running TALYS: Phase 1, all 1,291 runs ok.
 
 ## Phase 0: Logging and Foundations (2026-12-07)
 
@@ -1087,7 +1090,29 @@ PDF record chapter 10 "Close-out".
 - The learned correction captures TALYS's mass- and deformation-dependent error at the peak,
   but not a shell-closure dependence at threshold, where the remaining room is.
 - Loose ends closed: D8 (TALYS's own channel bookkeeping, ≤ 1.1 %), the GDR σ₁ offset, the
-  isotopic-smoothness check, a first prospective test on new ¹⁶⁹Tm data (one nucleus).
+  isotopic-smoothness check, a first prospective test on new ¹⁶⁹Tm data (one nucleus;
+  ¹⁴¹Pr added in Phase 6).
+
+## Phase 6: clean-up and independent verification (results, 2026-12-10, tag `v1.0`)
+
+Plan: "Phase 6" in `docs/llm-plan.md` (gate table); audits `docs/review/audit.md`; review
+`docs/review/REVIEW.md` and response `docs/review/response.md`; PDF record chapter 11.
+
+- **Gate passed** on all nine items: code clean-up (rebuild byte-identical), tests (414 pass,
+  coverage 85.9 %, mutation score 83 %), reproducibility, leakage and physics audits, logging
+  audit (`docs/walkthrough.md`), documentation, references (`scripts/verify_claims.py` 14/14),
+  independent review.
+- **Reproducibility:** a fresh clone of tag `phase6-review` rebuilds the processed tables
+  byte-identically from pinned sources; an independent reviewer re-ran TALYS for two nuclei
+  (identical) and a full seed-1 k-fold (all 449 nucleus × window rows bit-identical). Same
+  platform only: cross-CPU/BLAS reproducibility is not tested.
+- **Review issue 1 (fixed):** the prior strength and base are now also chosen inside each outer
+  fold (nested, `reports/model_comparison.md` §1c). The gain over TALYS below S₂ₙ is unchanged;
+  above S₂ₙ it shrinks from −0.34 to −0.25. The other issues were fixed or documented.
+- **Prospective ¹⁴¹Pr data** (SLEGS 2026) added: threshold ln-RMS TALYS 0.187, reported model
+  0.181, black box 0.270 (one nucleus).
+- The main project closes here; Phase 7 (exploration) and Phase 8 (re-evaluating published ML
+  results) are proposed, not decided.
 
 ## Phase 5 runs: local or on GitHub Actions
 
