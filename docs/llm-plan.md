@@ -51,8 +51,8 @@ measured nuclei dominate.
 | **3** | Black-box NN (BB-NN), corrected thesis approach | 1, 2 | **done 2026-12-09** (gate passed; commit by the user): §3.4–3.5, `reports/bbnn_cv.md`, README "Phase 3" |
 | **4** | Uncertainty quantification (ensembles; BNN as a controlled comparison) | 3 | **done 2026-12-09** (§4.4) |
 | **5** | Recommended approach: TALYS-residual model, parametric model, LD-model study | 1–4 | **done 2026-12-10** (§5.5, gate passed) |
-| **5C** | Close-out of the project: the planned tests not yet run, open loose ends, noise floor | 5 | **done 2026-12-10** (§5C.9; two CI ensemble runs open) |
-| **6** | Clean-up, tightening, final verification: completes the thesis work | 5C | open (Part I) |
+| **5C** | Close-out of the project: the planned tests not yet run, open loose ends, noise floor | 5 | **done 2026-12-10** (§5C.9; the two CI ensemble runs finished, run 48500937221) |
+| **6** | Clean-up, tightening, final verification: completes the thesis work | 5C | **done 2026-12-10** ("Phase 6 result and gate", passed; independent review `docs/review/`; tag `v1.0`) |
 | **7** | Exploration: tests that decide the direction after the thesis | 5C (C2) | open (Part II) |
 | **8** | Potential: re-evaluate published ML results under this protocol | 5C, 6 | proposed, not decided |
 
@@ -1705,7 +1705,9 @@ commands named per item; report §"Close-out" in chapter 10.
   answer it; the joint model is Phase 7 X2.
 - **C3 (closed, one nucleus).** ¹⁶⁹Tm SLEGS 2026 (vendored); held-out k-fold predictions on 14
   points: W1 TALYS 0.415 / residual 0.471 / ensemble 0.296; W3 0.229 / 0.165 / 0.177. ¹⁴¹Pr
-  (A&A 2026) not fetchable (HTTP 403): open, needs a manual download.
+  (A&A 2026) not fetchable (HTTP 403) at the time; **done in Phase 6** after a manual download
+  (22 points; W1 TALYS 0.187 / residual 0.181 / ensemble 0.270; W3 0.285 / 0.290 / 0.277;
+  report §C3).
 - **C4 (closed).** Regression of per-nucleus held-out residuals on A, |β₂|, d_N (standardised):
   W1 TALYS offset +0.107, d_N term −0.090 [−0.160, −0.023], still −0.074 after the correction;
   W3 A +0.043 and d_N +0.044 for TALYS, n.s. after the correction.
@@ -1786,7 +1788,7 @@ commands named per item; report §"Close-out" in chapter 10.
 - item 7 README: "Results at a glance", "Reproducing the results", "Known limitations" added;
 - item 8 references: 13 rows raised from abstract to full-text reading (UQ methods, residual
   learning, TPE, GBT, LD comparison; `docs/references.md`); `scripts/verify_claims.py` (13 README
-  claims; 12 confirmed, 1 waits for the regenerated Phase 5 report);
+  claims; 12 confirmed, 1 waits for the regenerated Phase 5 report; later 14/14, see "Phase 6 result and gate");
 - report regeneration test `tests/integration/test_reports_real.py` (Phase 5 selection and k-fold
   gate, Phase 4 k-fold calibration rows regenerate exactly from `runs/`); it found and fixed a
   bug in the new noise-floor section;
@@ -1801,7 +1803,7 @@ commands named per item; report §"Close-out" in chapter 10.
   unused `COMPARATORS`, `Candidate.base_run` and `ripl.read_smlo_table` removed; rebuild
   byte-identical (all `data/processed/*.parquet` checksums unchanged); 2 new tests;
 - item 2 coverage: **85.9 %** on the full suite (385 tests, unit + integration on the local
-  data and runs), target met; mutation spot checks still open (CI);
+  data and runs), target met; mutation spot checks: done locally, see below;
 - **incident and fix (2026-12-10):** `nnxs all` on this machine ran the EXFOR checkout's git
   commands against the *project* repository (the nested `data/raw/exfor_json/.git` had lost its
   `refs/`, so git searched upwards): it changed `origin` to the IAEA URL and enabled
@@ -1833,7 +1835,31 @@ commands named per item; report §"Close-out" in chapter 10.
   and (from the release asset) `talys_xs` parquet files byte-identical to
   `reports/review/checksums.json`; the clone's `origin` untouched. Model reproduction: fold 0
   of seed 1 bit-identical on this machine (above); across machines: reviewer task C;
-- open: item 9 (independent review, started 2026-12-10).
+- item 9 independent review (2026-12-10): `docs/review/REVIEW.md` (tag `phase6-review`) —
+  tasks A–E reproduced (tables byte-identical, TALYS re-run of two nuclei identical, seed-1 k-fold
+  bit-identical in all 449 nucleus × window rows); 9 issues, answered in `docs/review/response.md`
+  (issue 1, nested λ/base selection, fixed as `reports/model_comparison.md` §1c).
+
+### Phase 6 result and gate (2026-12-10, tag `v1.0`)
+
+All items pass (report chapter 11, Table "Phase 6 gate"):
+
+| Item | Evidence | Status |
+|---|---|---|
+| 1. Code clean-up | byte-identical rebuild; ruff and strict ty clean | pass |
+| 2. Tests | coverage 85.9 %; mutation 83 % (758/916); 368 unit, 414 full-suite tests pass | pass |
+| 3. Reproducibility | fresh clone byte-identical; models bit-identical (same platform; cross-CPU not tested) | pass |
+| 4. Leakage audit | `docs/review/audit.md`; L4 after the nested analysis | pass |
+| 5. Physics audit | `docs/review/audit.md` | pass |
+| 6. Logging audit | `docs/walkthrough.md`; no per-point DEBUG output | pass |
+| 7. Documentation | README results, reproduction, limitations; report v1.0 | pass |
+| 8. References | register complete; `scripts/verify_claims.py` 14/14 | pass |
+| 9. Independent review | all tasks reproduced; issues fixed or documented (`docs/review/response.md`) | pass |
+
+Effect of the review on the results: with λ and the base chosen inside each outer fold (nested),
+the gain over TALYS is unchanged below S₂ₙ (W1 −0.022, W3 −0.015) and smaller above it (W4
+−0.249 instead of −0.336). Also done in Phase 6: the ¹⁴¹Pr prospective data (§5C.9, C3).
+Main project (Part I) closed; Phases 7 and 8 are proposed, not decided.
 
 **Estimates (Phase 6):**
 
