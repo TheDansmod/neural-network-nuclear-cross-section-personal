@@ -241,3 +241,21 @@ what we use it for.
 | GDR validation offset in ln σ₁ (−0.3) | RIPL-4 `gdr-parameters_exp&systematics_smlo.dat` (In = 1 rows, Z = 40–83), read 2026-12-10 | two-component experimental SMLO fits: S₁/S median 0.53 (IQR 0.44–0.72), S₁ median 0.635 TRK; systematics S₁ = 0.4 TRK (1:2 split, Danos–Okamoto); matched nuclei: ln(σ₁ sys/exp) −0.50 = ln S₁ −0.43 + ln Γ₁ +0.14 | explains the offset: the experimental fits put more strength in the lower component than the hydrodynamic 1:2 split | 2026-12-10 | **resolved** (why the fits deviate from 1:2 not investigated) |
 | ldmodel 8 | upstream TALYS `source/checkvalue.f90` on GitHub main (commit f4130ac, 2026-12-09): `range_integer_error('ldmodel', …, 1, 7, …)` | ldmodel 8 still rejected | LD study cannot include it | 2026-12-10 | checked: not available |
 | Laboratory scales (C6) vs independent LCS evidence | SLEGS ²⁰⁹Bi (Phys. Rev. C, doi:10.1103/rm6z-cgrb, abstract): Livermore 18 % low at the GDR peak; Berman & Fultz (read): Saclay ~10 % above Livermore; Gheorghe 2026 (read): Livermore ~10 % low vs LCS | our raw pairs (`evaluation/noise_floor.py`, facility table): at the peak Livermore ln −0.21 vs LCS (8 nuclei), Saclay ln +0.10 vs Livermore (16 nuclei); at threshold Saclay ln +0.24 vs Livermore; group factors Saclay ×0.917, Livermore ×1.037 | agreement at the peak; the scales depend on energy, which a single factor per facility cannot follow | 2026-12-10 | consistent (abstract-level for SLEGS ²⁰⁹Bi) |
+
+## Primer reading pointers (2026-12-19)
+
+Background sources cited in the two newcomer chapters (report chapters 2–3). Pointers only: no decision or result rests on them; level = unverified (not read for this project).
+
+| Topic | Source | Level |
+|---|---|---|
+| Nuclear properties, reactions, compound nucleus | Krane, *Introductory Nuclear Physics* (Wiley, 1988) | pointer |
+| Giant resonances | Harakeh & van der Woude, *Giant Resonances* (OUP, 2001) | pointer |
+| Neural networks, training, regularisation | Goodfellow, Bengio & Courville, *Deep Learning* (MIT Press, 2016), deeplearningbook.org | pointer |
+| Bayesian NNs, Laplace, MCMC | Bishop, *Pattern Recognition and Machine Learning* (Springer, 2006) | pointer |
+| Cross-validation, bootstrap, boosting, stacking | Hastie, Tibshirani & Friedman, *Elements of Statistical Learning*, 2nd ed. (Springer, 2009) | pointer |
+| Hierarchical models | Gelman et al., *Bayesian Data Analysis*, 3rd ed. (CRC, 2013) | pointer |
+| Adam | Kingma & Ba, ICLR 2015 | pointer |
+| Dropout | Srivastava et al., JMLR 15, 1929 (2014) | pointer |
+| Temperature scaling | Guo et al., ICML 2017 | pointer |
+| SHAP | Lundberg & Lee, NeurIPS 2017 | pointer |
+| Aleatoric vs epistemic uncertainty | Hüllermeier & Waegeman, Mach. Learn. 110, 457 (2021) | pointer |
